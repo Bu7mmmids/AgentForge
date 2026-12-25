@@ -35,22 +35,9 @@ def inventory(root):
     return result
 
 
-def manifest(root):
-    files = inventory(root)
-    if "SKILL.md" not in files:
-        raise SkillError(f"Missing SKILL.md: {root}")
-    try:
-        lines = (root / "SKILL.md").read_text(encoding="utf-8").splitlines()
-    except UnicodeError as exc:
-        raise SkillError("SKILL.md must be UTF-8") from exc
-    if not lines or lines[0] != "---":
-        raise SkillError("Expected frontmatter at the beginning of SKILL.md")
-    try:
-        end = lines.index("---", 1)
-    except ValueError as exc:
-        raise SkillError("Unclosed frontmatter") from exc
+def portable_fields(lines):
     fields = {}
-    for line in lines[1:end]:
+    for line in lines:
         if not line.strip():
             continue
         key, sep, value = line.partition(":")
@@ -68,10 +55,83 @@ def manifest(root):
         if not value.strip():
             raise SkillError(f"Empty frontmatter field: {key}")
         fields[key] = value
+    return fields
+
+def standard_fields(text):
+    """Parse common Agent Skills frontmatter with bounded, safe YAML."""
+    if len(text.encode("utf-8")) > 65536:
+        raise SkillError("Standard frontmatter exceeds 64 KiB")
+    try:
+        import yaml
+    except ImportError as exc:
+        raise SkillError("Standard profile requires PyYAML; install the optional yaml extra") from exc
+
+    class UniqueLoader(yaml.SafeLoader):
+        def construct_mapping(self, node, deep=False):
+            result = {}
+            for key_node, value_node in node.value:
+                key = self.construct_object(key_node, deep=deep)
+                if not isinstance(key, str):
+                    raise SkillError("Frontmatter mapping keys must be strings")
+                if key in result:
+                    raise SkillError(f"Duplicate YAML key: {key}")
+                result[key] = self.construct_object(value_node, deep=deep)
+            return result
+
+    try:
+        depth = 0
+        for event in yaml.parse(text, Loader=UniqueLoader):
+            if getattr(event, "anchor", None) or isinstance(event, yaml.events.AliasEvent):
+                raise SkillError("YAML anchors and aliases are not supported")
+            if isinstance(event, (yaml.events.MappingStartEvent, yaml.events.SequenceStartEvent)):
+                depth += 1
+                if depth > 8:
+                    raise SkillError("YAML frontmatter nesting exceeds 8 levels")
+            elif isinstance(event, (yaml.events.MappingEndEvent, yaml.events.SequenceEndEvent)):
+                depth -= 1
+        fields = yaml.load(text, Loader=UniqueLoader)
+    except (yaml.YAMLError, RecursionError) as exc:
+        raise SkillError("Invalid or unsupported YAML frontmatter") from exc
+    if not isinstance(fields, dict):
+        raise SkillError("Expected a YAML mapping")
+    allowed = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+    if fields.keys() - allowed:
+        raise SkillError("Unsupported standard field(s): " + ", ".join(sorted(fields.keys() - allowed)))
+    for key in ("license", "compatibility", "allowed-tools"):
+        if key in fields and (not isinstance(fields[key], str) or not fields[key].strip()):
+            raise SkillError(f"{key} must be a nonempty string")
+    if len(fields.get("compatibility", "")) > 500:
+        raise SkillError("Compatibility must contain at most 500 characters")
+    if "metadata" in fields and (not isinstance(fields["metadata"], dict)
+                                  or not all(isinstance(v, str) for v in fields["metadata"].values())):
+        raise SkillError("Metadata must map string keys to string values")
+    return fields
+
+
+def manifest(root, profile="portable"):
+    files = inventory(root)
+    if "SKILL.md" not in files:
+        raise SkillError(f"Missing SKILL.md: {root}")
+    try:
+        lines = (root / "SKILL.md").read_text(encoding="utf-8").splitlines()
+    except UnicodeError as exc:
+        raise SkillError("SKILL.md must be UTF-8") from exc
+    if not lines or lines[0] != "---":
+        raise SkillError("Expected frontmatter at the beginning of SKILL.md")
+    try:
+        end = lines.index("---", 1)
+    except ValueError as exc:
+        raise SkillError("Unclosed frontmatter") from exc
+    if profile == "portable":
+        fields = portable_fields(lines[1:end])
+    elif profile == "standard":
+        fields = standard_fields("\n".join(lines[1:end]))
+    else:
+        raise SkillError(f"Unknown validation profile: {profile}")
     name = fields.get("name", "")
-    if len(name) > 64 or not NAME.fullmatch(name) or name != root.name:
+    if not isinstance(name, str) or len(name) > 64 or not NAME.fullmatch(name) or name != root.name:
         raise SkillError("Skill name must match its directory and be lowercase kebab-case (1–64 characters)")
-    if not fields.get("description") or len(fields["description"]) > 1024:
+    if not isinstance(fields.get("description"), str) or not fields["description"].strip() or len(fields["description"]) > 1024:
         raise SkillError("Description must contain 1–1024 characters")
     if not "\n".join(lines[end + 1:]).strip():
         raise SkillError("Missing instruction body")
@@ -103,8 +163,8 @@ def compare(source, dest):
             "added": added, "removed": removed, "changed": changed}
 
 
-def install(source, project, targets, apply=False):
-    info = manifest(source)
+def install(source, project, targets, apply=False, profile="portable"):
+    info = manifest(source, profile)
     plan = []
     for target in targets:
         dest = destination(project, target, info["name"])
@@ -128,10 +188,10 @@ def install(source, project, targets, apply=False):
              if status == "missing" else "unchanged"} for dest, status in plan]
 
 
-def build_lock(sources):
+def build_lock(sources, profile="portable"):
     skills = {}
     for source in sources:
-        info = manifest(source)
+        info = manifest(source, profile)
         if info["name"] in skills:
             raise SkillError(f"Duplicate skill: {info['name']}")
         skills[info["name"]] = info["files"]
@@ -187,6 +247,7 @@ def main(argv=None):
     for action in ("validate", "inspect", "install", "diff"):
         cmd = sub.add_parser(action)
         cmd.add_argument("skill", type=Path)
+        cmd.add_argument("--profile", choices=["portable", "standard"], default="portable")
         if action in {"install", "diff"}:
             cmd.add_argument("--project", type=Path, default=Path.cwd())
             cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
@@ -194,6 +255,7 @@ def main(argv=None):
             cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
     lock_cmd = sub.add_parser("lock", help="Print a deterministic JSON skill lockfile")
     lock_cmd.add_argument("skills", type=Path, nargs="+")
+    lock_cmd.add_argument("--profile", choices=["portable", "standard"], default="portable")
     verify_cmd = sub.add_parser("verify-lock", help="Check installed skills against a lockfile")
     verify_cmd.add_argument("lockfile", type=Path)
     verify_cmd.add_argument("--project", type=Path, default=Path.cwd())
@@ -201,23 +263,23 @@ def main(argv=None):
     args = p.parse_args(argv)
     try:
         if args.command == "lock":
-            print(json.dumps(build_lock(args.skills), indent=2, sort_keys=True))
+            print(json.dumps(build_lock(args.skills, args.profile), indent=2, sort_keys=True))
             return 0
         if args.command == "verify-lock":
             targets = list(TARGETS) if args.target == "both" else [args.target]
             result = verify_lock(load_lock(args.lockfile), args.project, targets)
             print(json.dumps(result, indent=2))
             return 1 if any(item["status"] != "identical" for target in result.values() for item in target.values()) else 0
-        info = manifest(args.skill)
+        info = manifest(args.skill, args.profile)
         if args.command == "validate":
-            print(f"Valid portable skill: {info['name']} ({len(info['files'])} files)")
+            print(f"Valid {args.profile} skill: {info['name']} ({len(info['files'])} files)")
             return 0
         if args.command == "inspect":
             print(json.dumps(info, indent=2))
             return 0
         targets = list(TARGETS) if args.target == "both" else [args.target]
         if args.command == "install":
-            print(json.dumps(install(args.skill, args.project, targets, args.apply), indent=2))
+            print(json.dumps(install(args.skill, args.project, targets, args.apply, args.profile), indent=2))
             return 0
         result = {target: compare(info["files"], destination(args.project, target, info["name"]))
                   for target in targets}

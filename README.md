@@ -50,6 +50,18 @@ Install all locked skills first using the normal preview and apply commands. The
 
 This preview intentionally supports a restricted frontmatter profile: only single-line name and description fields, UTF-8, lowercase kebab-case skill names matching the directory, a nonempty body, no symbolic links, and a 10 MiB total file limit. This is not a complete YAML parser or a complete validator for either agent's proprietary features. Review unsupported or agent-specific syntax manually; never treat validation as a security certification.
 
+## Standard YAML profile (optional)
+
+For ordinary YAML frontmatter with multiline descriptions and standard optional fields, install the optional parser once:
+
+```sh
+python -m pip install ".[yaml]"
+python -m agentforge validate path/to/skill-name --profile standard
+python -m agentforge inspect path/to/skill-name --profile standard
+```
+
+Use the same flag with `install`, `diff` and `lock`. This profile accepts the standard fields described in the [Agent Skills specification](https://agentskills.io/specification), but retains the tool's narrower ASCII naming, file-size and link restrictions. It rejects duplicate keys, anchors/aliases, non-string metadata values, unknown extensions and excessive nesting. It does not attempt to honor or grant permissions described in `allowed-tools`. File contents are never rewritten. The default portable profile still has no runtime dependencies and does not require PyYAML.
+
 ## Example skills
 
 - release-check
