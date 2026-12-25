@@ -13,7 +13,7 @@ agentforge lock skills/release-check > skills.lock.json
 agentforge verify-lock skills.lock.json --project .
 ```
 
-Commit the lockfile and installed skill trees, or arrange to provision the approved copies before verification. The inventory hashes raw bytes, so ensure that line-ending conversion does not change locked files on different runners. Review changes to both the files and lockfile before merging.
+Commit the lockfile and installed skill trees, or provision the approved copies with `agentforge sync-lock skills.lock.json --source skills --project . --apply` before verification. The source folders and reviewed lock must already be available in the checkout. The inventory hashes raw bytes, so ensure that line-ending conversion does not change locked files on different runners. Review changes to both the files and lockfile before merging.
 
 ## Workflow
 

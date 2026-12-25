@@ -48,6 +48,21 @@ python -m agentforge verify-lock skills.lock.json --project . --target both
 
 Install all locked skills first using the normal preview and apply commands. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. By default, unlisted skill folders are not considered. Use `verify-lock --strict` to reject every additional immediate entry in the selected project skill roots, including loose files, folders and symbolic links. This mode is useful when all project skills must be explicitly approved; user-level skill directories are outside its scope. Review the lockfile and source provenance before trusting it.
 
+## Restore an approved skill set
+
+A team can maintain reviewed source skill folders alongside its lockfile. Restore every locked skill in one command instead of installing each individually:
+
+```sh
+agentforge sync-lock skills.lock.json --source skills --project .
+# After reviewing the plan:
+agentforge sync-lock skills.lock.json --source skills --project . --apply
+agentforge verify-lock skills.lock.json --project . --strict
+```
+
+`--source` is an existing local directory containing one subdirectory per locked skill name; no downloads occur. The batch preflights every source hash and destination before any writes. Conflicting installed copies are rejected. An apply failure attempts to remove only skill directories created during that invocation; empty parent layout directories may remain. Never run concurrent changes against the same source or destination.
+
+The lockfile must itself be reviewed and trusted. Sync verifies hashes, not manifest syntax or safety, so an approved lock with standard YAML skills can be restored without installing the optional parser. Create the lock with the appropriate validation profile first. Unlisted source folders and empty directories are not covered by the inventory; use strict verification to reject additional entries in selected installed skill roots.
+
 ## GitHub Actions integration
 
 Use the included composite action to verify approved skill inventories in a consumer repository without executing skill scripts. See the [CI integration guide](docs/CI.md) for setup, a workflow example, and limitations.

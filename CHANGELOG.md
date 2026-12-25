@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore all approved skills from a reviewed lockfile and local source root with one explicit, preflighted batch command.
+
 - Optional strict lock verification rejects unlisted entries in selected project skill roots.
 - Common cross-platform naming hazards, file/parent conflicts, path depth and case/normalization collisions are rejected.
 - Reject symbolic links and Windows reparse points before directory descent.
