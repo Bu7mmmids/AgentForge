@@ -35,6 +35,17 @@ Restart or open a new agent session in the project after installation.
 - **install**: preview by default; `--apply` copies only missing skills. Identical copies are left alone; conflicting ones are rejected.
 - **diff**: report missing, changed or extra files in the installed copies. Exit 0 for identical, 1 for drift/missing, 2 for errors. In the output, added means source-only; removed means installed-only.
 
+## Reproducible skill inventories
+
+Generate a deterministic SHA-256 inventory for one or more reviewed skill folders and commit the JSON alongside your project. On another machine or in CI, verify the installed copies without executing the skills.
+
+```sh
+python -m agentforge lock skills/release-check skills/issue-triage > skills.lock.json
+python -m agentforge verify-lock skills.lock.json --project . --target both
+```
+
+Install all locked skills first using the normal preview and apply commands. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. Extra unlisted skill folders are not considered. Review the lockfile and source provenance before trusting it.
+
 ## Portable profile
 
 This preview intentionally supports a restricted frontmatter profile: only single-line name and description fields, UTF-8, lowercase kebab-case skill names matching the directory, a nonempty body, no symbolic links, and a 10 MiB total file limit. This is not a complete YAML parser or a complete validator for either agent's proprietary features. Review unsupported or agent-specific syntax manually; never treat validation as a security certification.
