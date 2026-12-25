@@ -14,4 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m unittest discover -s tests -v
+      - name: Test dependency-free profile
+        run: python -m unittest discover -s tests -v
+      - name: Install optional YAML profile
+        run: python -m pip install ".[yaml]"
+      - name: Test all profiles
+        run: python -m unittest discover -s tests -v
