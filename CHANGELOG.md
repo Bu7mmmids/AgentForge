@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Optional strict lock verification rejects unlisted entries in selected project skill roots.
+- Common cross-platform naming hazards, file/parent conflicts, path depth and case/normalization collisions are rejected.
+- Reject symbolic links and Windows reparse points before directory descent.
+- Bound lockfile generation size and reject linked or nonregular lock inputs.
+
 ## 0.2.0
 
 - Deterministic SHA-256 lockfiles and drift verification across Codex and Claude Code project layouts.

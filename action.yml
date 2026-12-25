@@ -13,6 +13,10 @@ inputs:
     description: Agent target (codex, claude, or both).
     required: false
     default: both
+  strict:
+    description: Reject unlisted entries in selected project skill roots (true or false).
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -22,6 +26,7 @@ runs:
         AGENTFORGE_LOCKFILE: ${{ inputs.lockfile }}
         AGENTFORGE_PROJECT: ${{ inputs.project }}
         AGENTFORGE_TARGET: ${{ inputs.target }}
+        AGENTFORGE_STRICT: ${{ inputs.strict }}
       run: python "$GITHUB_ACTION_PATH/action/verify.py"
 branding:
   icon: check-circle

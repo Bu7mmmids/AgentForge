@@ -35,6 +35,7 @@ jobs:
           lockfile: build/ci-consumer/skills.lock.json
           project: build/ci-consumer
           target: both
+          strict: "true"
   wheel:
     runs-on: ubuntu-latest
     steps:

@@ -4,36 +4,85 @@ import hashlib
 import json
 import re
 import shutil
+import stat
 import sys
+import unicodedata
 from pathlib import Path
 from . import __version__
 
 TARGETS = {"codex": ".agents/skills", "claude": ".claude/skills"}
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 MAX_BYTES = 10 * 1024 * 1024
+MAX_ENTRIES = 10000
+RESERVED = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])\Z", re.IGNORECASE)
 
 
 class SkillError(Exception):
     pass
 
 
+def linked(path):
+    """Reject symbolic links and Windows reparse points without following them."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    )
+
+
+def validate_relative_path(rel):
+    parts = rel.split("/")
+    if len(rel) > 1024 or len(parts) > 64:
+        raise SkillError("Relative path exceeds the 1,024-character or 64-component limit")
+    for part in parts:
+        if (part in {"", ".", ".."} or part.endswith((" ", "."))
+                or any(c in '<>:"\\|?*' or ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in part)
+                or RESERVED.fullmatch(part.split(".")[0].rstrip(" "))):
+            raise SkillError(f"Nonportable relative path: {rel!r}")
+        if len(part.encode("utf-16-le")) // 2 > 255:
+            raise SkillError("Path component exceeds 255 UTF-16 code units")
+    return parts
+
+
+def register_path(parts, seen):
+    """Detect case/normalization collisions at every path component."""
+    for length in range(1, len(parts) + 1):
+        actual = "/".join(parts[:length])
+        key = unicodedata.normalize("NFC", actual).casefold()
+        if key in seen and seen[key] != actual:
+            raise SkillError(f"Potential cross-platform path collision: {actual!r} and {seen[key]!r}")
+        seen[key] = actual
+
+
 def inventory(root):
-    if root.is_symlink() or not root.is_dir():
+    if linked(root) or not root.is_dir():
         raise SkillError(f"Not a regular skill directory: {root}")
-    result = {}
-    total = 0
-    for item in sorted(root.rglob("*")):
-        if item.is_symlink():
-            raise SkillError(f"Symbolic links are not supported: {item}")
-        if item.is_dir():
-            continue
-        if not item.is_file():
-            raise SkillError(f"Not a regular file: {item}")
-        total += item.stat().st_size
-        if total > MAX_BYTES:
-            raise SkillError("Skill exceeds the 10 MiB inspection limit")
-        result[item.relative_to(root).as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
-    return result
+    result, seen = {}, {}
+    total = count = 0
+    # Check each directory before descent, including Windows junctions.
+    stack = [root]
+    while stack:
+        directory = stack.pop()
+        for item in directory.iterdir():
+            count += 1
+            if count > MAX_ENTRIES:
+                raise SkillError("Skill exceeds the 10,000-entry inspection limit")
+            if linked(item):
+                raise SkillError(f"Symbolic links and reparse points are not supported: {item}")
+            rel = item.relative_to(root).as_posix()
+            register_path(validate_relative_path(rel), seen)
+            if item.is_dir():
+                stack.append(item)
+                continue
+            if not item.is_file():
+                raise SkillError(f"Not a regular file: {item}")
+            total += item.stat().st_size
+            if total > MAX_BYTES:
+                raise SkillError("Skill exceeds the 10 MiB inspection limit")
+            result[rel] = hashlib.sha256(item.read_bytes()).hexdigest()
+    return dict(sorted(result.items()))
 
 
 def portable_fields(lines):
@@ -132,6 +181,7 @@ def manifest(root, profile="portable"):
     name = fields.get("name", "")
     if not isinstance(name, str) or len(name) > 64 or not NAME.fullmatch(name) or name != root.name:
         raise SkillError("Skill name must match its directory and be lowercase kebab-case (1–64 characters)")
+    validate_relative_path(name)
     if not isinstance(fields.get("description"), str) or not fields["description"].strip() or len(fields["description"]) > 1024:
         raise SkillError("Description must contain 1–1024 characters")
     if not "\n".join(lines[end + 1:]).strip():
@@ -141,12 +191,12 @@ def manifest(root, profile="portable"):
 
 def destination(project, target, name):
     project = project.absolute()
-    if not project.is_dir() or project.is_symlink():
+    if not project.is_dir() or linked(project):
         raise SkillError(f"Project must be an existing regular directory: {project}")
     current = project
     for part in (*TARGETS[target].split("/"), name):
         current = current / part
-        if current.is_symlink():
+        if linked(current):
             raise SkillError(f"Refusing linked destination: {current}")
         if current.exists() and not current.is_dir():
             raise SkillError(f"Destination component is not a directory: {current}")
@@ -198,7 +248,12 @@ def build_lock(sources, profile="portable"):
         skills[info["name"]] = info["files"]
     if not skills:
         raise SkillError("At least one skill is required")
-    return {"schema": 1, "skills": skills}
+    lock = {"schema": 1, "skills": skills}
+    # Count the worst-case line endings used by the CLI on Windows.
+    serialized = json.dumps(lock, indent=2, sort_keys=True).replace("\n", "\r\n") + "\r\n"
+    if len(serialized.encode("utf-8")) > MAX_BYTES:
+        raise SkillError("Generated lockfile would exceed the 10 MiB size limit")
+    return lock
 
 
 def unique_json_fields(pairs):
@@ -211,11 +266,13 @@ def unique_json_fields(pairs):
 
 
 def load_lock(path):
+    if linked(path) or not path.is_file():
+        raise SkillError("Lockfile must be an existing, regular, nonlinked file")
     if path.stat().st_size > MAX_BYTES:
         raise SkillError("Lockfile exceeds 10 MiB")
     try:
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_fields)
-    except (UnicodeError, ValueError) as exc:
+    except (UnicodeError, ValueError, RecursionError) as exc:
         raise SkillError("Invalid UTF-8 JSON lockfile") from exc
     if not isinstance(data, dict) or set(data) != {"schema", "skills"} or type(data["schema"]) is not int or data["schema"] != 1:
         raise SkillError("Unsupported lockfile schema")
@@ -225,21 +282,39 @@ def load_lock(path):
     for name, files in skills.items():
         if len(name) > 64 or not NAME.fullmatch(name):
             raise SkillError(f"Invalid locked skill name: {name}")
+        validate_relative_path(name)
         if not isinstance(files, dict) or "SKILL.md" not in files:
             raise SkillError(f"Missing locked manifest: {name}")
+        if len(files) > MAX_ENTRIES:
+            raise SkillError("Locked skill exceeds the maximum entry count")
+        seen = {}
         for rel, digest in files.items():
-            if ("\\" in rel or ":" in rel or any(part in {"", ".", ".."} for part in rel.split("/"))
-                    or any(ord(c) < 32 for c in rel)):
-                raise SkillError(f"Invalid locked relative path: {rel}")
+            parts = validate_relative_path(rel)
+            register_path(parts, seen)
+            if any("/".join(parts[:length]) in files for length in range(1, len(parts))):
+                raise SkillError(f"Lockfile path has a file as a parent: {rel!r}")
             if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
                 raise SkillError(f"Invalid SHA-256 digest: {rel}")
     return data
 
 
-def verify_lock(data, project, targets):
-    return {target: {name: compare(files, destination(project, target, name))
-                     for name, files in sorted(data["skills"].items())}
-            for target in targets}
+def verify_lock(data, project, targets, strict=False):
+    result = {}
+    for target in targets:
+        expected = data["skills"]
+        entries = {name: compare(files, destination(project, target, name))
+                   for name, files in sorted(expected.items())}
+        if strict:
+            # destination() validates every existing component without following links.
+            root = destination(project, target, next(iter(expected))).parent
+            if root.exists():
+                for item in sorted(root.iterdir(), key=lambda p: p.name):
+                    if item.name not in expected:
+                        # Never enumerate, hash, or execute an unlisted entry.
+                        entries[item.name] = {"status": "unlisted", "added": [],
+                                              "removed": [], "changed": []}
+        result[target] = entries
+    return result
 
 
 def main(argv=None):
@@ -262,6 +337,7 @@ def main(argv=None):
     verify_cmd.add_argument("lockfile", type=Path)
     verify_cmd.add_argument("--project", type=Path, default=Path.cwd())
     verify_cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
+    verify_cmd.add_argument("--strict", action="store_true", help="Reject any unlisted entry in selected project skill roots")
     args = p.parse_args(argv)
     try:
         if args.command == "lock":
@@ -269,7 +345,7 @@ def main(argv=None):
             return 0
         if args.command == "verify-lock":
             targets = list(TARGETS) if args.target == "both" else [args.target]
-            result = verify_lock(load_lock(args.lockfile), args.project, targets)
+            result = verify_lock(load_lock(args.lockfile), args.project, targets, strict=args.strict)
             print(json.dumps(result, indent=2))
             return 1 if any(item["status"] != "identical" for target in result.values() for item in target.values()) else 0
         info = manifest(args.skill, args.profile)
