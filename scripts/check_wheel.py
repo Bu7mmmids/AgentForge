@@ -1,0 +1,70 @@
+"""Verify a wheel in a new virtual environment, without network access."""
+import argparse
+from email.parser import BytesParser
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+import venv
+import zipfile
+
+
+def check(wheel):
+    with zipfile.ZipFile(wheel) as archive:
+        metadata_files = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+        if len(metadata_files) != 1:
+            raise ValueError("Expected exactly one distribution metadata file")
+        metadata_file = metadata_files[0]
+        metadata = BytesParser().parsebytes(archive.read(metadata_file))
+        version = metadata["Version"]
+        if metadata["Name"] != "agentforge-local" or metadata["License-Expression"] != "MIT":
+            raise ValueError("Incorrect package identity or SPDX license")
+        license_path = metadata_file.rsplit("/", 1)[0] + "/licenses/LICENSE"
+        if license_path not in archive.namelist() or b"MIT License" not in archive.read(license_path):
+            raise ValueError("Missing MIT license in wheel")
+
+    with tempfile.TemporaryDirectory(prefix="agentforge-wheel-") as temporary:
+        root = Path(temporary)
+        environment = root / "venv"
+        venv.EnvBuilder(with_pip=True).create(environment)
+        bin_dir = environment / ("Scripts" if os.name == "nt" else "bin")
+        python = bin_dir / ("python.exe" if os.name == "nt" else "python")
+        cli = bin_dir / ("agentforge.exe" if os.name == "nt" else "agentforge")
+        project = root / "project"
+        project.mkdir()
+        source = root / "sample-skill"
+        source.mkdir()
+        (source / "SKILL.md").write_text(
+            "---\nname: sample-skill\ndescription: Wheel smoke test\n---\nReview tests.\n",
+            encoding="utf-8",
+        )
+        env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+        env["PIP_NO_INDEX"] = "1"
+        env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
+
+        def run(args, expected=0):
+            process = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
+            if process.returncode != expected:
+                raise RuntimeError(f"{args[0]} {args[1:]} returned {process.returncode}, expected {expected}\n"
+                                   f"{process.stdout}\n{process.stderr}")
+            return process.stdout
+
+        run([str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(wheel)])
+        if run([str(cli), "--version"]).strip() != f"agentforge {version}":
+            raise ValueError("CLI version does not match wheel metadata")
+        run([str(cli), "validate", str(source)])
+        run([str(cli), "install", str(source), "--project", str(project), "--apply"])
+        lock = root / "skills.lock.json"
+        lock.write_text(run([str(cli), "lock", str(source)]), encoding="utf-8")
+        run([str(cli), "verify-lock", str(lock), "--project", str(project)])
+        installed = project / ".claude/skills/sample-skill/SKILL.md"
+        installed.write_text("Changed content", encoding="utf-8")
+        run([str(cli), "verify-lock", str(lock), "--project", str(project)], expected=1)
+        print(f"AgentForge {version}: wheel metadata, clean installation, entry point and drift smoke test passed.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("wheel", type=Path)
+    args = parser.parse_args()
+    check(args.wheel.resolve(strict=True))

@@ -1,0 +1,22 @@
+# Changelog
+
+## Unreleased
+
+- Optional strict lock verification rejects unlisted entries in selected project skill roots.
+- Common cross-platform naming hazards, file/parent conflicts, path depth and case/normalization collisions are rejected.
+- Reject symbolic links and Windows reparse points before directory descent.
+- Bound lockfile generation size and reject linked or nonregular lock inputs.
+- End-to-end CLI tests and standard-library line coverage reporting.
+
+## 0.2.0
+
+- Deterministic SHA-256 lockfiles and drift verification across Codex and Claude Code project layouts.
+- Optional standard YAML validation profile for common Agent Skills frontmatter.
+- Read-only GitHub composite action with a consumer integration guide.
+- CLI version command and explicit MIT package metadata.
+
+The portable profile remains dependency-free. Lockfiles cover explicitly listed skills; they do not prove safety or detect unrelated skills. Standard YAML validation intentionally rejects aliases, duplicate keys, unknown extensions and non-string metadata.
+
+## 0.1.0
+
+- Initial preview with portable manifest validation, file inspection, explicit non-overwriting installation and drift comparison.

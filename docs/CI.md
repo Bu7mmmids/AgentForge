@@ -37,8 +37,9 @@ jobs:
           lockfile: skills.lock.json
           project: .
           target: both
+          strict: "true"
 ```
 
-All three inputs are optional. The default checks both Codex and Claude Code layouts at the checkout root. Set `target` to `codex` or `claude` to check only that layout. Paths must be checkout-relative, existing, and free of symbolic links. Missing or changed locked files fail verification; malformed inputs also fail. The verification cannot establish that a skill is trustworthy, nor identify unlisted skills or changes to both the lockfile and skills. Configure code review and branch protection to control such changes.
+All four inputs are optional. The default checks both Codex and Claude Code layouts at the checkout root. Set `target` to `codex` or `claude` to check only that layout. Paths must be checkout-relative, existing, and free of symbolic links and reparse points. Missing or changed locked files fail verification; malformed inputs also fail. The verification cannot establish that a skill is trustworthy, nor identify changes to both the lockfile and skills. With `strict: "true"`, every unlisted entry in the selected project skill roots fails verification without reading its contents. Leave strict disabled if the project intentionally has additional unmanaged entries. Configure code review and branch protection to control such changes.
 
 The action itself executes the AgentForge verifier, so review its pinned source before use. It performs no network requests and never executes skill scripts. This example demonstrates integration, not evidence of adoption by another project.

@@ -6,6 +6,8 @@ AgentForge helps maintainers inspect what a skill contains, preview changes, cop
 
 ## Quick start
 
+Check your CLI version with `agentforge --version` after installation.
+
 Python 3.10+; no runtime dependencies or API keys. From this repository:
 
 ```sh
@@ -44,7 +46,7 @@ python -m agentforge lock skills/release-check skills/issue-triage > skills.lock
 python -m agentforge verify-lock skills.lock.json --project . --target both
 ```
 
-Install all locked skills first using the normal preview and apply commands. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. Extra unlisted skill folders are not considered. Review the lockfile and source provenance before trusting it.
+Install all locked skills first using the normal preview and apply commands. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. By default, unlisted skill folders are not considered. Use `verify-lock --strict` to reject every additional immediate entry in the selected project skill roots, including loose files, folders and symbolic links. This mode is useful when all project skills must be explicitly approved; user-level skill directories are outside its scope. Review the lockfile and source provenance before trusting it.
 
 ## GitHub Actions integration
 
@@ -52,7 +54,7 @@ Use the included composite action to verify approved skill inventories in a cons
 
 ## Portable profile
 
-This preview intentionally supports a restricted frontmatter profile: only single-line name and description fields, UTF-8, lowercase kebab-case skill names matching the directory, a nonempty body, no symbolic links, and a 10 MiB total file limit. This is not a complete YAML parser or a complete validator for either agent's proprietary features. Review unsupported or agent-specific syntax manually; never treat validation as a security certification.
+This preview intentionally supports a restricted frontmatter profile: only single-line name and description fields, UTF-8, lowercase kebab-case skill names matching the directory, a nonempty body, no symbolic links or Windows reparse points, a 10 MiB total file limit and 10,000 inspected entries per skill. Both profiles reject nonportable names and case/Unicode-normalization collisions. Relative paths are limited to 64 components and 1,024 characters; each component is limited to 255 UTF-16 code units. Lockfiles must be regular, nonlinked files no larger than 10 MiB. These checks reduce common cross-platform incompatibilities; they do not guarantee that every host filesystem or checkout path supports every accepted name. This is not a complete YAML parser or a complete validator for either agent's proprietary features. Review unsupported or agent-specific syntax manually; never treat validation as a security certification.
 
 ## Standard YAML profile (optional)
 
@@ -82,7 +84,15 @@ No network access is performed by the CLI. It never executes bundled scripts. Sk
 python -m unittest discover -s tests -v
 ```
 
-The proposed CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS once published. Local test results do not establish that hosted CI has run.
+To reproduce the Python 3.12 standard-library line coverage report after installing the optional YAML profile:
+    
+```sh
+python -m trace --count --missing --summary --coverdir build/coverage --module unittest discover -s tests -q
+```
+
+The report measures executed source lines, not branch coverage, independent security validation, or real-world usage.
+
+The CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS. See [workflow runs](https://github.com/Bu7mmmids/AgentForge/actions) for the results for each commit.
 
 ## References
 
@@ -91,4 +101,4 @@ The proposed CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS on
 
 ## Status and license
 
-Pre-release v0.1.0. Licensed under the [MIT License](LICENSE). Maintainer: Bu7mmmids. See [docs/RELEASE.md](docs/RELEASE.md). No affiliation with or endorsement by Anthropic or OpenAI.
+See [releases](https://github.com/Bu7mmmids/AgentForge/releases) for published versions and checksums. This project is in early development. Licensed under the [MIT License](LICENSE). Maintainer: Bu7mmmids. See [docs/RELEASE.md](docs/RELEASE.md). No affiliation with or endorsement by Anthropic or OpenAI.

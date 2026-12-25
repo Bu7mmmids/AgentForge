@@ -53,3 +53,23 @@ class ActionAdapterTests(unittest.TestCase):
         except OSError:
             self.skipTest("Symbolic links unavailable")
         self.assertEqual(self.result(AGENTFORGE_LOCKFILE=link.name), 2)
+
+
+    def test_strict_unlisted_skill(self):
+        extra = self.project / ".agents/skills/unlisted"
+        extra.mkdir()
+        self.assertEqual(self.result(), 0)
+        self.assertEqual(self.result(AGENTFORGE_STRICT="true"), 1)
+        self.assertEqual(self.result(AGENTFORGE_STRICT="true", AGENTFORGE_TARGET="claude"), 0)
+
+    def test_invalid_strict_input(self):
+        self.assertEqual(self.result(AGENTFORGE_STRICT="yes"), 2)
+
+    def test_missing_checkout_path(self):
+        self.assertEqual(self.result(AGENTFORGE_PROJECT="missing"), 2)
+
+    def test_workspace_is_file(self):
+        self.assertEqual(self.result(GITHUB_WORKSPACE=str(self.lock)), 2)
+
+    def test_lock_must_be_regular_file(self):
+        self.assertEqual(self.result(AGENTFORGE_LOCKFILE="project"), 2)

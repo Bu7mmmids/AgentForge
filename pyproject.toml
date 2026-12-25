@@ -1,14 +1,22 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentforge-local"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first inspection and distribution of portable agent skills"
 requires-python = ">=3.10"
 readme = "README.md"
 dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["agent-skills", "codex", "claude-code", "lockfile"]
+
+[project.urls]
+Repository = "https://github.com/Bu7mmmids/AgentForge"
+Issues = "https://github.com/Bu7mmmids/AgentForge/issues"
+Releases = "https://github.com/Bu7mmmids/AgentForge/releases"
 
 [project.optional-dependencies]
 yaml = ["PyYAML>=6.0.2,<7"]
