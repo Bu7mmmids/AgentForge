@@ -6,6 +6,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from . import __version__
 
 TARGETS = {"codex": ".agents/skills", "claude": ".claude/skills"}
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
@@ -243,6 +244,7 @@ def verify_lock(data, project, targets):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="agentforge", description=__doc__)
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     for action in ("validate", "inspect", "install", "diff"):
         cmd = sub.add_parser(action)

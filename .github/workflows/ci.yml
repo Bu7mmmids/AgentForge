@@ -1,5 +1,8 @@
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -32,3 +35,14 @@ jobs:
           lockfile: build/ci-consumer/skills.lock.json
           project: build/ci-consumer
           target: both
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build distribution
+        run: python -m pip wheel --no-deps . -w dist
+      - name: Verify clean installation
+        run: python scripts/check_wheel.py dist/agentforge_local-*.whl

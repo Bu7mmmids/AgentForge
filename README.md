@@ -6,6 +6,8 @@ AgentForge helps maintainers inspect what a skill contains, preview changes, cop
 
 ## Quick start
 
+Check your CLI version with `agentforge --version` after installation.
+
 Python 3.10+; no runtime dependencies or API keys. From this repository:
 
 ```sh
@@ -82,7 +84,7 @@ No network access is performed by the CLI. It never executes bundled scripts. Sk
 python -m unittest discover -s tests -v
 ```
 
-The proposed CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS once published. Local test results do not establish that hosted CI has run.
+The CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS. See [workflow runs](https://github.com/Bu7mmmids/AgentForge/actions) for the results for each commit.
 
 ## References
 
@@ -91,4 +93,4 @@ The proposed CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS on
 
 ## Status and license
 
-Pre-release v0.1.0. Licensed under the [MIT License](LICENSE). Maintainer: Bu7mmmids. See [docs/RELEASE.md](docs/RELEASE.md). No affiliation with or endorsement by Anthropic or OpenAI.
+See [releases](https://github.com/Bu7mmmids/AgentForge/releases) for published versions and checksums. This project is in early development. Licensed under the [MIT License](LICENSE). Maintainer: Bu7mmmids. See [docs/RELEASE.md](docs/RELEASE.md). No affiliation with or endorsement by Anthropic or OpenAI.
