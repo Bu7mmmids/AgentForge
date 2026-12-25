@@ -68,3 +68,8 @@ allowed-tools: Read
             self.write("name: example-skill\ndescription: Test\n" + extra)
             with self.subTest(extra=extra[:20]), self.assertRaises(SkillError):
                 manifest(self.root, "standard")
+
+    def test_yaml_document_must_be_mapping(self):
+        self.write("- item\n- another")
+        with self.assertRaisesRegex(SkillError, "Expected a YAML mapping"):
+            manifest(self.root, "standard")

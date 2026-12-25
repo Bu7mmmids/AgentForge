@@ -6,6 +6,7 @@
 - Common cross-platform naming hazards, file/parent conflicts, path depth and case/normalization collisions are rejected.
 - Reject symbolic links and Windows reparse points before directory descent.
 - Bound lockfile generation size and reject linked or nonregular lock inputs.
+- End-to-end CLI tests and standard-library line coverage reporting.
 
 ## 0.2.0
 

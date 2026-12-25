@@ -84,6 +84,14 @@ No network access is performed by the CLI. It never executes bundled scripts. Sk
 python -m unittest discover -s tests -v
 ```
 
+To reproduce the Python 3.12 standard-library line coverage report after installing the optional YAML profile:
+    
+```sh
+python -m trace --count --missing --summary --coverdir build/coverage --module unittest discover -s tests -q
+```
+
+The report measures executed source lines, not branch coverage, independent security validation, or real-world usage.
+
 The CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS. See [workflow runs](https://github.com/Bu7mmmids/AgentForge/actions) for the results for each commit.
 
 ## References

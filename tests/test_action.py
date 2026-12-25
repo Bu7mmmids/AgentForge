@@ -64,3 +64,12 @@ class ActionAdapterTests(unittest.TestCase):
 
     def test_invalid_strict_input(self):
         self.assertEqual(self.result(AGENTFORGE_STRICT="yes"), 2)
+
+    def test_missing_checkout_path(self):
+        self.assertEqual(self.result(AGENTFORGE_PROJECT="missing"), 2)
+
+    def test_workspace_is_file(self):
+        self.assertEqual(self.result(GITHUB_WORKSPACE=str(self.lock)), 2)
+
+    def test_lock_must_be_regular_file(self):
+        self.assertEqual(self.result(AGENTFORGE_LOCKFILE="project"), 2)
