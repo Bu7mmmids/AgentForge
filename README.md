@@ -6,16 +6,18 @@ AgentForge helps maintainers inspect what a skill contains, preview changes, cop
 
 ## Install
 
-Python 3.10+; no runtime dependencies or API keys for the portable profile. Choose a reviewed wheel from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). For example, install the verified v0.2.0 wheel in an active virtual environment:
+Python 3.10+; no runtime dependencies or API keys for the portable profile. Choose a reviewed wheel from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). For example, install the verified v0.3.0 wheel in an active virtual environment:
 
 ```sh
-python -m pip install --no-deps "https://github.com/Bu7mmmids/AgentForge/releases/download/v0.2.0/agentforge_local-0.2.0-py3-none-any.whl#sha256=50d53a9ee8076d6dc8e704e64bb8d00564457876662505e7e36448c36b4abc28"
+python -m pip install --no-deps "https://github.com/Bu7mmmids/AgentForge/releases/download/v0.3.0/agentforge_local-0.3.0-py3-none-any.whl#sha256=90e76c3a2ac5b47d9d1068c7b813c207831a07190397d51970e2e8f386ff18f1"
 agentforge --version
 ```
 
 This pins the example version and wheel checksum; it does not silently install future releases. To try features from the current development checkout, run `python -m pip install -e .`.
 
 ## Quick start
+
+For a disposable, cross-platform example that tests preview, restore, and drift detection without touching your projects, see the [trial guide](docs/TRIAL.md).
 
 From a checkout of the repository (or its source archive):
 
@@ -55,7 +57,7 @@ python -m agentforge lock skills/release-check skills/issue-triage > skills.lock
 python -m agentforge verify-lock skills.lock.json --project . --target both
 ```
 
-Install all locked skills first using the normal preview and apply commands. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. By default, unlisted skill folders are not considered. Use `agentforge verify-lock skills.lock.json --strict` to reject every additional immediate entry in the selected project skill roots, including loose files, folders and symbolic links. This mode is useful when all project skills must be explicitly approved; user-level skill directories are outside its scope. Review the lockfile and source provenance before trusting it.
+Install all locked skills first using the normal preview and apply commands, or restore the reviewed set with `sync-lock` as shown below. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. By default, unlisted skill folders are not considered. Use `agentforge verify-lock skills.lock.json --strict` to reject every additional immediate entry in the selected project skill roots, including loose files, folders and symbolic links. This mode is useful when all project skills must be explicitly approved; user-level skill directories are outside its scope. Review the lockfile and source provenance before trusting it.
 
 ## Restore an approved skill set (v0.3.0)
 
