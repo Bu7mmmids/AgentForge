@@ -128,6 +128,59 @@ def install(source, project, targets, apply=False):
              if status == "missing" else "unchanged"} for dest, status in plan]
 
 
+def build_lock(sources):
+    skills = {}
+    for source in sources:
+        info = manifest(source)
+        if info["name"] in skills:
+            raise SkillError(f"Duplicate skill: {info['name']}")
+        skills[info["name"]] = info["files"]
+    if not skills:
+        raise SkillError("At least one skill is required")
+    return {"schema": 1, "skills": skills}
+
+
+def unique_json_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise SkillError(f"Duplicate lock field: {key}")
+        result[key] = value
+    return result
+
+
+def load_lock(path):
+    if path.stat().st_size > MAX_BYTES:
+        raise SkillError("Lockfile exceeds 10 MiB")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_fields)
+    except (UnicodeError, ValueError) as exc:
+        raise SkillError("Invalid UTF-8 JSON lockfile") from exc
+    if not isinstance(data, dict) or set(data) != {"schema", "skills"} or type(data["schema"]) is not int or data["schema"] != 1:
+        raise SkillError("Unsupported lockfile schema")
+    skills = data["skills"]
+    if not isinstance(skills, dict) or not skills:
+        raise SkillError("Expected a nonempty skills mapping")
+    for name, files in skills.items():
+        if len(name) > 64 or not NAME.fullmatch(name):
+            raise SkillError(f"Invalid locked skill name: {name}")
+        if not isinstance(files, dict) or "SKILL.md" not in files:
+            raise SkillError(f"Missing locked manifest: {name}")
+        for rel, digest in files.items():
+            if ("\\" in rel or ":" in rel or any(part in {"", ".", ".."} for part in rel.split("/"))
+                    or any(ord(c) < 32 for c in rel)):
+                raise SkillError(f"Invalid locked relative path: {rel}")
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise SkillError(f"Invalid SHA-256 digest: {rel}")
+    return data
+
+
+def verify_lock(data, project, targets):
+    return {target: {name: compare(files, destination(project, target, name))
+                     for name, files in sorted(data["skills"].items())}
+            for target in targets}
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="agentforge", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -139,8 +192,22 @@ def main(argv=None):
             cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
         if action == "install":
             cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
+    lock_cmd = sub.add_parser("lock", help="Print a deterministic JSON skill lockfile")
+    lock_cmd.add_argument("skills", type=Path, nargs="+")
+    verify_cmd = sub.add_parser("verify-lock", help="Check installed skills against a lockfile")
+    verify_cmd.add_argument("lockfile", type=Path)
+    verify_cmd.add_argument("--project", type=Path, default=Path.cwd())
+    verify_cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
     args = p.parse_args(argv)
     try:
+        if args.command == "lock":
+            print(json.dumps(build_lock(args.skills), indent=2, sort_keys=True))
+            return 0
+        if args.command == "verify-lock":
+            targets = list(TARGETS) if args.target == "both" else [args.target]
+            result = verify_lock(load_lock(args.lockfile), args.project, targets)
+            print(json.dumps(result, indent=2))
+            return 1 if any(item["status"] != "identical" for target in result.values() for item in target.values()) else 0
         info = manifest(args.skill)
         if args.command == "validate":
             print(f"Valid portable skill: {info['name']} ({len(info['files'])} files)")

@@ -1,8 +1,9 @@
 import os
+import json
 import tempfile
 import unittest
 from pathlib import Path
-from agentforge.cli import SkillError, compare, destination, install, manifest
+from agentforge.cli import SkillError, compare, destination, install, manifest, build_lock, load_lock, verify_lock
 
 
 class AgentForgeTests(unittest.TestCase):
@@ -104,3 +105,34 @@ class AgentForgeTests(unittest.TestCase):
         for skill in root.iterdir():
             with self.subTest(skill=skill):
                 self.assertEqual(manifest(skill)["name"], skill.name)
+
+    def test_lock_roundtrip_and_drift(self):
+        install(self.skill, self.project, ["codex", "claude"], True)
+        lock = self.base / "skills.lock.json"
+        lock.write_text(json.dumps(build_lock([self.skill]), sort_keys=True), encoding="utf-8")
+        data = load_lock(lock)
+        self.assertEqual(verify_lock(data, self.project, ["codex"])["codex"][self.skill.name]["status"], "identical")
+        (destination(self.project, "claude", self.skill.name) / "SKILL.md").write_text("changed")
+        self.assertEqual(verify_lock(data, self.project, ["claude"])["claude"][self.skill.name]["status"], "drift")
+
+    def test_lock_duplicate_skill(self):
+        with self.assertRaises(SkillError):
+            build_lock([self.skill, self.skill])
+
+    def test_lock_rejects_invalid_name_and_path(self):
+        lock = self.base / "skills.lock.json"
+        for name, path in [("../outside", "SKILL.md"), ("example-skill", "../escape")]:
+            with self.subTest(name=name, path=path):
+                lock.write_text(json.dumps({"schema": 1, "skills": {name: {"SKILL.md": "a"*64, path: "a"*64}}}))
+                with self.assertRaises(SkillError):
+                    load_lock(lock)
+
+    def test_lock_rejects_duplicate_keys(self):
+        lock = self.base / "skills.lock.json"
+        lock.write_text('{"schema": 1,"schema": 1,"skills": {}}')
+        with self.assertRaises(SkillError):
+            load_lock(lock)
+
+    def test_lock_reports_missing_skill(self):
+        data = build_lock([self.skill])
+        self.assertEqual(verify_lock(data, self.project, ["codex"])["codex"][self.skill.name]["status"], "missing")
