@@ -1,0 +1,67 @@
+# AgentForge
+
+A local-first toolkit for reviewing and distributing portable agent skills across Codex and Claude Code.
+
+AgentForge helps maintainers inspect what a skill contains, preview changes, copy an approved skill into both project layouts, and detect drift without executing skill scripts or overwriting existing content.
+
+## Quick start
+
+Python 3.10+; no runtime dependencies or API keys. From this repository:
+
+```sh
+python -m agentforge validate skills/release-check
+python -m agentforge inspect skills/release-check
+python -m agentforge install skills/release-check --project .
+# Review the planned paths, then explicitly apply:
+python -m agentforge install skills/release-check --project . --apply
+python -m agentforge diff skills/release-check --project .
+```
+
+To install the CLI itself locally, run `python -m pip install -e .`. The source-tree commands above require no package installation.
+
+Use `--target codex` or `--target claude` for one agent. Default: both.
+
+| Agent | Project-level directory |
+| --- | --- |
+| Codex | `.agents/skills/<name>/` |
+| Claude Code | `.claude/skills/<name>/` |
+
+Restart or open a new agent session in the project after installation.
+
+## Commands
+
+- **validate**: check a portable SKILL.md and its file tree.
+- **inspect**: print skill metadata and per-file SHA-256 hashes.
+- **install**: preview by default; `--apply` copies only missing skills. Identical copies are left alone; conflicting ones are rejected.
+- **diff**: report missing, changed or extra files in the installed copies. Exit 0 for identical, 1 for drift/missing, 2 for errors. In the output, added means source-only; removed means installed-only.
+
+## Portable profile
+
+This preview intentionally supports a restricted frontmatter profile: only single-line name and description fields, UTF-8, lowercase kebab-case skill names matching the directory, a nonempty body, no symbolic links, and a 10 MiB total file limit. This is not a complete YAML parser or a complete validator for either agent's proprietary features. Review unsupported or agent-specific syntax manually; never treat validation as a security certification.
+
+## Example skills
+
+- release-check
+- issue-triage
+- decision-record
+
+## Trust and limitations
+
+No network access is performed by the CLI. It never executes bundled scripts. Skills can still supply risky instructions or code to an agent: inspect them before installing and only use trusted sources. Do not run on files being concurrently modified by another process. Installation is per target, not an all-or-nothing multi-target transaction. See [SECURITY.md](SECURITY.md).
+
+## Development
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The proposed CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS once published. Local test results do not establish that hosted CI has run.
+
+## References
+
+- [Codex skills paths](https://developers.openai.com/api/reference/cli)
+- [Claude Code skills](https://code.claude.com/docs/en/skills)
+
+## Status and license
+
+Pre-release v0.1.0. Licensed under the [MIT License](LICENSE). Maintainer: Bu7mmmids. See [docs/RELEASE.md](docs/RELEASE.md). No affiliation with or endorsement by Anthropic or OpenAI.
