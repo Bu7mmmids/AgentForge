@@ -1,0 +1,161 @@
+"""Inspect, validate, compare and explicitly install portable agent skills."""
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+TARGETS = {"codex": ".agents/skills", "claude": ".claude/skills"}
+NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+MAX_BYTES = 10 * 1024 * 1024
+
+
+class SkillError(Exception):
+    pass
+
+
+def inventory(root):
+    if root.is_symlink() or not root.is_dir():
+        raise SkillError(f"Not a regular skill directory: {root}")
+    result = {}
+    total = 0
+    for item in sorted(root.rglob("*")):
+        if item.is_symlink():
+            raise SkillError(f"Symbolic links are not supported: {item}")
+        if item.is_dir():
+            continue
+        if not item.is_file():
+            raise SkillError(f"Not a regular file: {item}")
+        total += item.stat().st_size
+        if total > MAX_BYTES:
+            raise SkillError("Skill exceeds the 10 MiB inspection limit")
+        result[item.relative_to(root).as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
+    return result
+
+
+def manifest(root):
+    files = inventory(root)
+    if "SKILL.md" not in files:
+        raise SkillError(f"Missing SKILL.md: {root}")
+    try:
+        lines = (root / "SKILL.md").read_text(encoding="utf-8").splitlines()
+    except UnicodeError as exc:
+        raise SkillError("SKILL.md must be UTF-8") from exc
+    if not lines or lines[0] != "---":
+        raise SkillError("Expected frontmatter at the beginning of SKILL.md")
+    try:
+        end = lines.index("---", 1)
+    except ValueError as exc:
+        raise SkillError("Unclosed frontmatter") from exc
+    fields = {}
+    for line in lines[1:end]:
+        if not line.strip():
+            continue
+        key, sep, value = line.partition(":")
+        if not sep or key not in {"name", "description"}:
+            raise SkillError("Portable mode supports only single-line name and description")
+        if key in fields:
+            raise SkillError(f"Duplicate frontmatter field: {key}")
+        value = value.strip()
+        if value.startswith(('"', "'")):
+            if len(value) < 2 or value[-1] != value[0]:
+                raise SkillError(f"Unclosed quote: {key}")
+            value = value[1:-1]
+        elif value.startswith(("|", ">", "[", "{", "&", "*", "!", "#")) or ": " in value or " #" in value:
+            raise SkillError(f"Use a plain or quoted single-line value: {key}")
+        if not value.strip():
+            raise SkillError(f"Empty frontmatter field: {key}")
+        fields[key] = value
+    name = fields.get("name", "")
+    if len(name) > 64 or not NAME.fullmatch(name) or name != root.name:
+        raise SkillError("Skill name must match its directory and be lowercase kebab-case (1–64 characters)")
+    if not fields.get("description") or len(fields["description"]) > 1024:
+        raise SkillError("Description must contain 1–1024 characters")
+    if not "\n".join(lines[end + 1:]).strip():
+        raise SkillError("Missing instruction body")
+    return {**fields, "files": files}
+
+
+def destination(project, target, name):
+    project = project.absolute()
+    if not project.is_dir() or project.is_symlink():
+        raise SkillError(f"Project must be an existing regular directory: {project}")
+    current = project
+    for part in (*TARGETS[target].split("/"), name):
+        current = current / part
+        if current.is_symlink():
+            raise SkillError(f"Refusing linked destination: {current}")
+        if current.exists() and not current.is_dir():
+            raise SkillError(f"Destination component is not a directory: {current}")
+    return current
+
+
+def compare(source, dest):
+    if not dest.exists():
+        return {"status": "missing", "added": sorted(source), "removed": [], "changed": []}
+    installed = inventory(dest)
+    added = sorted(source.keys() - installed.keys())
+    removed = sorted(installed.keys() - source.keys())
+    changed = sorted(k for k in source.keys() & installed.keys() if source[k] != installed[k])
+    return {"status": "drift" if added or removed or changed else "identical",
+            "added": added, "removed": removed, "changed": changed}
+
+
+def install(source, project, targets, apply=False):
+    info = manifest(source)
+    plan = []
+    for target in targets:
+        dest = destination(project, target, info["name"])
+        diff = compare(info["files"], dest)
+        if diff["status"] == "drift":
+            raise SkillError(f"Existing skill differs; no overwrite: {dest}")
+        plan.append((dest, diff["status"]))
+    if apply:
+        for dest, status in plan:
+            if status == "missing":
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.mkdir(exist_ok=False)
+                try:
+                    shutil.copytree(source, dest, dirs_exist_ok=True)
+                    if inventory(dest) != info["files"]:
+                        raise SkillError("Copied contents differ from inspected files")
+                except Exception:
+                    shutil.rmtree(dest)
+                    raise
+    return [{"destination": str(dest), "status": ("installed" if apply else "would-install")
+             if status == "missing" else "unchanged"} for dest, status in plan]
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="agentforge", description=__doc__)
+    sub = p.add_subparsers(dest="command", required=True)
+    for action in ("validate", "inspect", "install", "diff"):
+        cmd = sub.add_parser(action)
+        cmd.add_argument("skill", type=Path)
+        if action in {"install", "diff"}:
+            cmd.add_argument("--project", type=Path, default=Path.cwd())
+            cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
+        if action == "install":
+            cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
+    args = p.parse_args(argv)
+    try:
+        info = manifest(args.skill)
+        if args.command == "validate":
+            print(f"Valid portable skill: {info['name']} ({len(info['files'])} files)")
+            return 0
+        if args.command == "inspect":
+            print(json.dumps(info, indent=2))
+            return 0
+        targets = list(TARGETS) if args.target == "both" else [args.target]
+        if args.command == "install":
+            print(json.dumps(install(args.skill, args.project, targets, args.apply), indent=2))
+            return 0
+        result = {target: compare(info["files"], destination(args.project, target, info["name"]))
+                  for target in targets}
+        print(json.dumps(result, indent=2))
+        return 1 if any(v["status"] != "identical" for v in result.values()) else 0
+    except (SkillError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
