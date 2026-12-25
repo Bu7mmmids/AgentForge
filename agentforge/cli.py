@@ -317,6 +317,44 @@ def verify_lock(data, project, targets, strict=False):
     return result
 
 
+def sync_lock(data, sources, project, targets, apply=False):
+    """Preview or restore an approved inventory from local skill source folders."""
+    if linked(sources) or not sources.is_dir():
+        raise SkillError("Source root must be an existing, regular, nonlinked directory")
+    plan = []
+    # Complete the source and destination preflight before any project writes.
+    for name, files in sorted(data["skills"].items()):
+        source = sources / name
+        if inventory(source) != files:
+            raise SkillError(f"Local source differs from the approved inventory: {name}")
+        for target in targets:
+            dest = destination(project, target, name)
+            status = compare(files, dest)["status"]
+            if status == "drift":
+                raise SkillError(f"Existing skill differs; no overwrite: {dest}")
+            plan.append((name, target, source, dest, files, status))
+    if apply:
+        created = []
+        try:
+            for name, target, source, dest, files, status in plan:
+                if status == "missing":
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.mkdir(exist_ok=False)
+                    created.append(dest)
+                    shutil.copytree(source, dest, dirs_exist_ok=True)
+                    if inventory(dest) != files:
+                        raise SkillError(f"Copied contents differ from the approved inventory: {name}")
+        except Exception:
+            # Only remove skill directories created by this invocation.
+            # Parent layout directories may remain; existing skills are never removed.
+            for dest in reversed(created):
+                shutil.rmtree(dest)
+            raise
+    return [{"skill": name, "target": target, "destination": str(dest),
+             "status": ("installed" if apply else "would-install") if status == "missing" else "unchanged"}
+            for name, target, source, dest, files, status in plan]
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="agentforge", description=__doc__)
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -338,6 +376,12 @@ def main(argv=None):
     verify_cmd.add_argument("--project", type=Path, default=Path.cwd())
     verify_cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
     verify_cmd.add_argument("--strict", action="store_true", help="Reject any unlisted entry in selected project skill roots")
+    sync_cmd = sub.add_parser("sync-lock", help="Restore approved skills from a local source directory")
+    sync_cmd.add_argument("lockfile", type=Path)
+    sync_cmd.add_argument("--source", type=Path, required=True, help="Folder containing the locked skill subdirectories")
+    sync_cmd.add_argument("--project", type=Path, default=Path.cwd())
+    sync_cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
+    sync_cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
     args = p.parse_args(argv)
     try:
         if args.command == "lock":
@@ -348,6 +392,11 @@ def main(argv=None):
             result = verify_lock(load_lock(args.lockfile), args.project, targets, strict=args.strict)
             print(json.dumps(result, indent=2))
             return 1 if any(item["status"] != "identical" for target in result.values() for item in target.values()) else 0
+        if args.command == "sync-lock":
+            targets = list(TARGETS) if args.target == "both" else [args.target]
+            result = sync_lock(load_lock(args.lockfile), args.source, args.project, targets, args.apply)
+            print(json.dumps(result, indent=2))
+            return 0
         info = manifest(args.skill, args.profile)
         if args.command == "validate":
             print(f"Valid {args.profile} skill: {info['name']} ({len(info['files'])} files)")
