@@ -1,0 +1,28 @@
+name: Verify agent skills lockfile
+description: Check project-local skills against an approved SHA-256 inventory without executing skills.
+inputs:
+  lockfile:
+    description: Path to a reviewed lockfile relative to the repository checkout.
+    required: false
+    default: skills.lock.json
+  project:
+    description: Relative path to the project directory in the checkout.
+    required: false
+    default: "."
+  target:
+    description: Agent target (codex, claude, or both).
+    required: false
+    default: both
+runs:
+  using: composite
+  steps:
+    - name: Verify approved skills
+      shell: bash
+      env:
+        AGENTFORGE_LOCKFILE: ${{ inputs.lockfile }}
+        AGENTFORGE_PROJECT: ${{ inputs.project }}
+        AGENTFORGE_TARGET: ${{ inputs.target }}
+      run: python "$GITHUB_ACTION_PATH/action/verify.py"
+branding:
+  icon: check-circle
+  color: blue

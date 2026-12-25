@@ -20,3 +20,15 @@ jobs:
         run: python -m pip install ".[yaml]"
       - name: Test all profiles
         run: python -m unittest discover -s tests -v
+      - name: Prepare a consumer project
+        shell: bash
+        run: |
+          python -c "from pathlib import Path; Path('build/ci-consumer').mkdir(parents=True, exist_ok=True)"
+          python -m agentforge install skills/release-check --project build/ci-consumer --apply
+          python -m agentforge lock skills/release-check > build/ci-consumer/skills.lock.json
+      - name: Exercise composite action
+        uses: ./
+        with:
+          lockfile: build/ci-consumer/skills.lock.json
+          project: build/ci-consumer
+          target: both

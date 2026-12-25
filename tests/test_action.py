@@ -1,0 +1,55 @@
+"""Tests for the read-only GitHub Actions adapter."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+import importlib.util
+import contextlib
+import io
+from agentforge.cli import build_lock, install
+
+SPEC = importlib.util.spec_from_file_location("agentforge_action", Path(__file__).resolve().parents[1] / "action" / "verify.py")
+ACTION = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ACTION)
+
+
+class ActionAdapterTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.workspace = Path(self.tmp.name)
+        self.skill = self.workspace / "test-skill"
+        self.skill.mkdir()
+        (self.skill / "SKILL.md").write_text("---\nname: test-skill\ndescription: Test skill\n---\nReview files.\n", encoding="utf-8")
+        self.project = self.workspace / "project"
+        self.project.mkdir()
+        self.lock = self.workspace / "test.lock.json"
+        self.lock.write_text(json.dumps(build_lock([self.skill])), encoding="utf-8")
+        self.env = {"GITHUB_WORKSPACE": str(self.workspace), "AGENTFORGE_LOCKFILE": self.lock.name, "AGENTFORGE_PROJECT": "project"}
+        install(self.skill, self.project, ["codex", "claude"], True)
+
+    def result(self, **overrides):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return ACTION.run({**self.env, **overrides})
+
+    def test_matching_inventory(self):
+        self.assertEqual(self.result(), 0)
+
+    def test_drift_fails(self):
+        (self.project / ".agents/skills/test-skill/SKILL.md").write_text("changed")
+        self.assertEqual(self.result(), 1)
+
+    def test_rejects_escape(self):
+        self.assertEqual(self.result(AGENTFORGE_PROJECT=".."), 2)
+        self.assertEqual(self.result(AGENTFORGE_LOCKFILE=str(self.lock)), 2)
+
+    def test_invalid_target(self):
+        self.assertEqual(self.result(AGENTFORGE_TARGET="invalid"), 2)
+
+    def test_linked_input(self):
+        link = self.workspace / "linked.json"
+        try:
+            link.symlink_to(self.lock)
+        except OSError:
+            self.skipTest("Symbolic links unavailable")
+        self.assertEqual(self.result(AGENTFORGE_LOCKFILE=link.name), 2)
