@@ -57,10 +57,17 @@ def check(wheel):
         lock = root / "skills.lock.json"
         lock.write_text(run([str(cli), "lock", str(source)]), encoding="utf-8")
         run([str(cli), "verify-lock", str(lock), "--project", str(project)])
+        restored = root / "restored"
+        restored.mkdir()
+        run([str(cli), "sync-lock", str(lock), "--source", str(root), "--project", str(restored)])
+        if any(restored.iterdir()):
+            raise ValueError("Sync preview wrote to the project")
+        run([str(cli), "sync-lock", str(lock), "--source", str(root), "--project", str(restored), "--apply"])
+        run([str(cli), "verify-lock", str(lock), "--project", str(restored), "--strict"])
         installed = project / ".claude/skills/sample-skill/SKILL.md"
         installed.write_text("Changed content", encoding="utf-8")
         run([str(cli), "verify-lock", str(lock), "--project", str(project)], expected=1)
-        print(f"AgentForge {version}: wheel metadata, clean installation, entry point and drift smoke test passed.")
+        print(f"AgentForge {version}: wheel metadata, clean installation, entry point, batch restore and drift smoke test passed.")
 
 
 if __name__ == "__main__":

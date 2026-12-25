@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Restore all approved skills from a reviewed lockfile and local source root with one explicit, preflighted batch command.
+
+## 0.2.0
 
 - Optional strict lock verification rejects unlisted entries in selected project skill roots.
 - Common cross-platform naming hazards, file/parent conflicts, path depth and case/normalization collisions are rejected.
@@ -10,14 +12,12 @@
 - Bound lockfile generation size and reject linked or nonregular lock inputs.
 - End-to-end CLI tests and standard-library line coverage reporting.
 
-## 0.2.0
-
 - Deterministic SHA-256 lockfiles and drift verification across Codex and Claude Code project layouts.
 - Optional standard YAML validation profile for common Agent Skills frontmatter.
 - Read-only GitHub composite action with a consumer integration guide.
 - CLI version command and explicit MIT package metadata.
 
-The portable profile remains dependency-free. Lockfiles cover explicitly listed skills; they do not prove safety or detect unrelated skills. Standard YAML validation intentionally rejects aliases, duplicate keys, unknown extensions and non-string metadata.
+The portable profile remains dependency-free. Lockfiles cover explicitly listed skills by default; strict verification additionally detects unlisted project skill entries. Neither mode proves safety. Standard YAML validation intentionally rejects aliases, duplicate keys, unknown extensions and non-string metadata.
 
 ## 0.1.0
 

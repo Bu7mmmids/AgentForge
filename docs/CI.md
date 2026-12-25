@@ -13,11 +13,11 @@ agentforge lock skills/release-check > skills.lock.json
 agentforge verify-lock skills.lock.json --project .
 ```
 
-Commit the lockfile and installed skill trees, or provision the approved copies with `agentforge sync-lock skills.lock.json --source skills --project . --apply` before verification. The source folders and reviewed lock must already be available in the checkout. The inventory hashes raw bytes, so ensure that line-ending conversion does not change locked files on different runners. Review changes to both the files and lockfile before merging.
+Commit the lockfile and installed skill trees, or, with CLI v0.3.0 or later, provision the approved copies with `agentforge sync-lock skills.lock.json --source skills --project . --apply` before verification. The source folders and reviewed lock must already be available in the checkout. The inventory hashes raw bytes, so ensure that line-ending conversion does not change locked files on different runners. Review changes to both the files and lockfile before merging.
 
 ## Workflow
 
-Create `.github/workflows/skills.yml` in a consumer repository. Replace the placeholder with the full commit SHA of an AgentForge release you have reviewed; it is not a working ref as written. Review and pin the other actions in a production workflow as well.
+Create `.github/workflows/skills.yml` in a consumer repository. This example pins the verified v0.2.0 AgentForge action to its full commit SHA. Review the source before use and review/pin the other actions in a production workflow as well.
 
 ```yaml
 name: Verify agent skills
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: Bu7mmmids/AgentForge@REVIEWED_COMMIT_SHA
+      - uses: Bu7mmmids/AgentForge@90ff2bb1709775896e8bc59161d28e147b7880a3
         with:
           lockfile: skills.lock.json
           project: .
