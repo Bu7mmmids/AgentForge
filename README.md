@@ -46,6 +46,10 @@ python -m agentforge verify-lock skills.lock.json --project . --target both
 
 Install all locked skills first using the normal preview and apply commands. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. Extra unlisted skill folders are not considered. Review the lockfile and source provenance before trusting it.
 
+## GitHub Actions integration
+
+Use the included composite action to verify approved skill inventories in a consumer repository without executing skill scripts. See the [CI integration guide](docs/CI.md) for setup, a workflow example, and limitations.
+
 ## Portable profile
 
 This preview intentionally supports a restricted frontmatter profile: only single-line name and description fields, UTF-8, lowercase kebab-case skill names matching the directory, a nonempty body, no symbolic links, and a 10 MiB total file limit. This is not a complete YAML parser or a complete validator for either agent's proprietary features. Review unsupported or agent-specific syntax manually; never treat validation as a security certification.

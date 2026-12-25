@@ -1,0 +1,44 @@
+# Verify skill inventories in GitHub Actions
+
+AgentForge provides a composite action for verifying existing project-local skills against a reviewed lockfile. It requires Python 3.10+ on the runner; it does not install or invoke skills or fetch dependencies.
+
+## Prepare your project
+
+Use the CLI to inspect your source skills, install the approved copies, and produce the lockfile. For example, from your project root after installing AgentForge:
+
+```sh
+agentforge inspect skills/release-check
+agentforge install skills/release-check --project . --apply
+agentforge lock skills/release-check > skills.lock.json
+agentforge verify-lock skills.lock.json --project .
+```
+
+Commit the lockfile and installed skill trees, or arrange to provision the approved copies before verification. The inventory hashes raw bytes, so ensure that line-ending conversion does not change locked files on different runners. Review changes to both the files and lockfile before merging.
+
+## Workflow
+
+Create `.github/workflows/skills.yml` in a consumer repository. Replace the placeholder with the full commit SHA of an AgentForge release you have reviewed; it is not a working ref as written. Review and pin the other actions in a production workflow as well.
+
+```yaml
+name: Verify agent skills
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: Bu7mmmids/AgentForge@REVIEWED_COMMIT_SHA
+        with:
+          lockfile: skills.lock.json
+          project: .
+          target: both
+```
+
+All three inputs are optional. The default checks both Codex and Claude Code layouts at the checkout root. Set `target` to `codex` or `claude` to check only that layout. Paths must be checkout-relative, existing, and free of symbolic links. Missing or changed locked files fail verification; malformed inputs also fail. The verification cannot establish that a skill is trustworthy, nor identify unlisted skills or changes to both the lockfile and skills. Configure code review and branch protection to control such changes.
+
+The action itself executes the AgentForge verifier, so review its pinned source before use. It performs no network requests and never executes skill scripts. This example demonstrates integration, not evidence of adoption by another project.
