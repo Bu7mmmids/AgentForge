@@ -56,3 +56,9 @@ checkout credential persistence. Dependabot proposes weekly GitHub Actions
 updates; review each proposed change and its checks before merging. These
 controls reduce mutable-tag and token exposure risks; they do not constitute
 a dependency audit or independent certification.
+
+For an advisory scan of the optional runtime profile, create a disposable virtual
+environment, install the matching package with its YAML extra and pip-audit,
+then run `python -m pip_audit --local`. The scan covers installed packages
+and known advisories from its service at the time of the scan; it is not a
+source audit, verification of every permitted version, or a security guarantee.

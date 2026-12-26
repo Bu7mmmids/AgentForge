@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+- Bound actual input reads and reject unsafe direct workspace and registry API inputs.
+- Improve first-run diagnostics, error handling, GUI confirmation and stale-preview checks.
+- Simplify README and add a detailed command reference and local-link regression checks.
+- Pin GitHub Actions by full commit SHA, disable persisted checkout credentials and track action updates with Dependabot.
+- Enforce 95% combined headless coverage with two-decimal precision; expand failure and recovery tests.
+- Add a reproducible disposable performance smoke exercise and a roadmap for independent validation.
+
 ## 0.7.0
 
 - Add a read-only doctor, disposable demo, and readable desktop summaries with exact JSON details.

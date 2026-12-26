@@ -4,10 +4,20 @@ import re
 import unittest
 from pathlib import Path
 
+from agentforge import __version__
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class RepositoryHygieneTests(unittest.TestCase):
+    def test_package_version_matches_release_docs(self):
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        trial = (ROOT / "docs" / "TRIAL.md").read_text(encoding="utf-8")
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn(f'version = "{__version__}"', pyproject)
+        self.assertIn(f"agentforge_local-{__version__}-py3-none-any.whl", trial)
+        self.assertIn(f"## {__version__}", changelog)
+
     def test_documentation_local_links_resolve(self):
         documents = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
         for document in documents:

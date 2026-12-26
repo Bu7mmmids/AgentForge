@@ -59,6 +59,8 @@ reviewed bytes; it does not grant permission or prove that a skill is safe.
 | Verify approved skills in GitHub Actions | [CI guide](docs/CI.md) |
 | See sample results and a workflow diagram | [Demo](docs/DEMO.md) |
 | Review security controls and their limits | [Security](SECURITY.md) · [Threat model](docs/THREAT_MODEL.md) |
+| Reproduce bounded performance checks | [Performance](docs/PERFORMANCE.md) |
+| Review outstanding validation work | [Roadmap](docs/ROADMAP.md) |
 
 ## Trust and safety
 
