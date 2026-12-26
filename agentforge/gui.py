@@ -74,6 +74,8 @@ class Session:
         return data
 
     def verify(self, selection: Selection) -> list[PackageStatus]:
+        if selection.target not in (*TARGETS, "both"):
+            raise SkillError("Invalid target")
         desired = load_package_lock(selection.desired)
         targets = list(TARGETS) if selection.target == "both" else [selection.target]
         return verify_packages(desired, selection.project, targets)

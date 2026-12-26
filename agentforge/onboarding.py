@@ -70,6 +70,8 @@ def print_doctor(project: Path, as_json: bool) -> None:
     print(f"Python: {result['python']}")
     print(f"Project: {result['project']}")
     print("Project layout: OK")
+    for target in TARGETS:
+        print(f"  {target}: {destination(project, target, '')}")
     print(f"Optional YAML parser: {'available' if result['yaml_available'] else 'not installed'}")
     print(
         f"Optional Tk module: {'available (display not checked)' if result['tkinter_available'] else 'not installed'}"

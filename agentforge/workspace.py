@@ -23,6 +23,13 @@ TARGETS = {"codex": ".agents/skills", "claude": ".claude/skills"}
 
 
 def destination(project: Path, target: str, name: str) -> Path:
+    """Construct a project-local destination, including for direct Python callers."""
+    if target not in TARGETS:
+        raise SkillError(f"Unknown target: {target!r}; choose codex or claude")
+    if name:
+        if len(name) > 64 or not NAME.fullmatch(name):
+            raise SkillError(f"Invalid skill name: {name!r}")
+        validate_relative_path(name)
     project = project.absolute()
     if not project.is_dir() or linked(project):
         raise SkillError(f"Project must be an existing regular directory: {project}")

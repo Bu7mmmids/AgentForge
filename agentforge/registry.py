@@ -222,6 +222,15 @@ def bundle_metadata(entry: BundleEntry) -> PackageMetadata:
 def unpack_bundle(
     records: BundleRecords, output: Path, apply: bool = False
 ) -> list[PackageMetadata]:
+    # Treat direct library calls like CLI inputs: validate paths and hashes before
+    # creating any directories, rather than relying on the caller to parse first.
+    raw = json.dumps(
+        {"schema": 1, "entries": list(records.values())}, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    validated = parse_bundle(raw)
+    if validated != records:
+        raise SkillError("Registry record keys do not match reviewed package metadata")
+    records = validated
     safe_parent(output)
     report = catalog_bundle(records)
     if not apply:

@@ -47,5 +47,5 @@ are still validated at runtime. Mypy is scoped to the application; it runs in st
 behavioral tests and security review. CI also tests the portable and YAML
 profiles on Linux, Windows and macOS, builds and installs a wheel, and renders
 the Tk interface on Linux under a virtual display. Headless application coverage
-combines statements and branches; CI enforces 90%. The widget view and module
+combines statements and branches; CI enforces 95%. The widget view and module
 launcher are excluded from this metric; the GUI has a separate interaction check.

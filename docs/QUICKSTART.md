@@ -41,6 +41,12 @@ quoted Windows path if it contains spaces. Choose one layout with
 Commit a reviewed lock alongside the source (not inside the skill). Never
 commit proprietary skills or private recovery directories without permission.
 
+If you only need to inspect your setup, run `agentforge doctor --project .`.
+It lists both destination paths and optional components without writing files.
+Use `agentforge doctor --json` for scripts; its output format is unchanged.
+If a command reports a path conflict, stop and inspect that exact directory
+before attempting an install or recovery.
+
 ## 3. Choose your next workflow
 
 - [Desktop manager](DESKTOP.md): preview and apply locally through a graphical UI.
