@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- Add a read-only doctor, disposable demo, and readable desktop summaries with exact JSON details.
+- Bound strict project-root listing and roll back normal single-skill multi-target apply failures.
+- Add optional POSIX owner-executable bit lock schema 2; retain default content-only schema 1.
+- Persist reviewed package recovery plans and support explicit preview/recovery after interruption.
+- Enable strict Mypy and enforce a 90% combined headless branch/statement coverage gate.
+- Document onboarding, recovery, limitations and previous-version compatibility.
+
 ## 0.6.0
 
 - Separate CLI parsing, filesystem checks, skill validation, lockfiles and workspace operations.

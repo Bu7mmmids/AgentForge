@@ -13,6 +13,7 @@ from .filesystem import (
     linked,
 )
 from .package_index import metadata
+from .recovery import RecoveryEntry, durable_new
 from .skills import manifest
 from .types import (
     ChangeAction,
@@ -125,9 +126,9 @@ def apply_changes(
         name, target, dest, action = (change.name, change.target, change.destination, change.action)
         backup = backups / target / name
         stage = staged / target / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
         # No concurrent writers are supported; recheck before each operation.
         destination(project, target, name)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         if action in ("update", "remove"):
             if compare(previous[name]["files"], dest)["status"] != "identical":
                 raise SkillError(f"Installed skill changed after preflight: {dest}")
@@ -166,7 +167,22 @@ def execute_plan(
     touched: Journal = []
     try:
         stage_changes(changes, staged, sources, desired)
+        entries: list[RecoveryEntry] = [
+            {
+                "name": change.name,
+                "target": change.target,
+                "old": previous[change.name]["files"]
+                if change.action in ("update", "remove")
+                else None,
+                "new": desired[change.name]["files"]
+                if change.action in ("update", "install")
+                else None,
+            }
+            for change in changes
+        ]
+        durable_new(transaction / "recovery.json", {"schema": 1, "entries": entries})
         apply_changes(changes, staged, backups, project, previous, touched)
+        durable_new(transaction / "committed.json", {"schema": 1})
     except Exception as exc:
         try:
             rollback_changes(touched)

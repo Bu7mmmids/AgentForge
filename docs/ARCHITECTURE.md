@@ -12,6 +12,8 @@ The CLI and Tk desktop delegate to the same local operations.
 | `package_index` | Exact version resolution and package-lock validation |
 | `transactions` | Read-only preflight, verified staging, journaled apply and recovery |
 | `reporting` | Package verification and offline HTML output |
+| `recovery` | Bounded persistent package recovery plan and explicit reversal |
+| `onboarding`, `presentation` | Read-only diagnostics, disposable demo and readable reports |
 | `registry` | Explicit bundle publication and retrieval |
 | `gui`, `gui_view` | Headless review session and optional Tk presentation |
 | `types`, `errors` | Shared record contracts and domain errors |
@@ -22,7 +24,7 @@ Existing changed or unmanaged skills are refused. The system does not run skill
 contents. A hash attests to integrity, not trust; concurrent writers are not
 supported. See [SECURITY.md](../SECURITY.md).
 
-CLI commands and lock formats remain compatible with version 0.5.0.
+Existing commands and default lock formats remain compatible with version 0.6.0. Optional POSIX schema 2 skill locks are new.
 Existing public imports from `agentforge.cli` and `agentforge.packages` remain
 available; new internal code should use the owning module directly.
 
@@ -36,11 +38,14 @@ python -m ruff check agentforge action scripts tests
 python -m ruff format --check agentforge action scripts tests
 python -m mypy agentforge
 python -m unittest discover -s tests -v
+python -m coverage run -m unittest discover -s tests -v
+python -m coverage report
 ```
 
 The application requires explicit function annotations. Dynamic JSON and YAML
-are still validated at runtime. Mypy is scoped to the application; it is not
-configured for full strict mode. These checks supplement, rather than replace,
+are still validated at runtime. Mypy is scoped to the application; it runs in strict mode with two targeted exceptions for untyped PyYAML stub calls. These checks supplement, rather than replace,
 behavioral tests and security review. CI also tests the portable and YAML
 profiles on Linux, Windows and macOS, builds and installs a wheel, and renders
-the Tk interface on Linux under a virtual display.
+the Tk interface on Linux under a virtual display. Headless application coverage
+combines statements and branches; CI enforces 90%. The widget view and module
+launcher are excluded from this metric; the GUI has a separate interaction check.

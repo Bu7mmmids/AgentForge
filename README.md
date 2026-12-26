@@ -6,14 +6,28 @@ AgentForge helps maintainers inspect what a skill contains, preview changes, cop
 
 ## Install
 
-Python 3.10+; no runtime dependencies or API keys for the portable profile. Download the current wheel and SHA256SUMS.txt from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). Compare its SHA-256 against the release checksum before installing. For the 0.6.0 wheel, in an active virtual environment:
+Python 3.10+; no runtime dependencies or API keys for the portable profile. Download the current wheel and SHA256SUMS.txt from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). Compare its SHA-256 against the release checksum before installing. For the 0.7.0 wheel, in an active virtual environment:
 
 ```sh
-python -m pip install --no-deps ./agentforge_local-0.6.0-py3-none-any.whl
+python -m pip install --no-deps ./agentforge_local-0.7.0-py3-none-any.whl
 agentforge --version
 ```
 
 From a matching source checkout, use `python -m pip install -e .`. See [the cross-platform trial](docs/TRIAL.md) for precise checksum and setup steps.
+
+## First run (no existing project needed)
+
+After installing the wheel, run:
+
+```sh
+agentforge doctor
+agentforge demo
+```
+
+The doctor checks project layout and optional modules without writing files.
+The demo creates its own temporary project, previews, installs, verifies, detects
+a deliberate change, and cleans up. It never runs skill instructions or contacts
+the network. See the [quick start and troubleshooting guide](docs/QUICKSTART.md).
 
 ## Choose your workflow
 
@@ -128,12 +142,27 @@ See the [eight original examples](registry/README.md), including release check, 
 
 ## Trust and limitations
 
-Only the explicit `registry fetch` command performs network access, to a pinned GitHub raw URL. Other commands remain offline. The CLI never executes bundled scripts. Skills can still supply risky instructions or code to an agent: inspect them before installing and only use trusted sources. Do not run on files being concurrently modified by another process. Single-skill installation is per target, not an all-or-nothing multi-target transaction. Batch restoration attempts rollback on normal apply errors; interruption or cleanup failure may leave partial state. See [SECURITY.md](SECURITY.md).
+Only the explicit `registry fetch` command performs network access, to a pinned GitHub raw URL. Other commands remain offline. The CLI never executes bundled scripts. Skills can still supply risky instructions or code to an agent: inspect them before installing and only use trusted sources. Do not run on files being concurrently modified by another process. Single-skill and batch installation attempt rollback across selected targets on normal apply errors. Versioned package reconciliation additionally records a recovery plan before moving installed content; an explicit recovery command can reverse interrupted changes when the original and expected bytes are present. Power loss, concurrent writes, disk errors and interrupted single-skill or batch restores may still leave partial state. See [SECURITY.md](SECURITY.md).
+
+### Verify executable bits (POSIX)
+
+```sh
+agentforge lock skills/release-check --permissions --output permissions.lock.json
+agentforge verify-lock permissions.lock.json --project . --strict
+```
+
+This optional schema 2 checks the owner-executable bit alongside SHA-256 content.
+It requires POSIX; Windows refuses the permission-aware lock rather than falsely
+reporting success. The default portable schema 1 and package/registry formats
+still check content only. See [security controls](SECURITY.md).
 
 ## Development
 
 ```sh
+python -m pip install -e ".[dev,yaml]"
 python -m unittest discover -s tests -v
+python -m coverage run -m unittest discover -s tests -v
+python -m coverage report
 ```
 
 To reproduce the Python 3.12 standard-library line coverage report after installing the optional YAML profile:
@@ -142,7 +171,7 @@ To reproduce the Python 3.12 standard-library line coverage report after install
 python -m trace --count --missing --summary --coverdir build/coverage --module unittest discover -s tests -q
 ```
 
-The report measures executed source lines, not branch coverage, independent security validation, or real-world usage.
+The quality job also enforces at least 90% combined statement and branch coverage for the headless application (excluding the Tk view and module launcher); the Tk view has a separate virtual-display interaction test. Coverage is not independent security validation or real-world usage.
 
 The CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS. See [workflow runs](https://github.com/Bu7mmmids/AgentForge/actions) for the results for each commit.
 

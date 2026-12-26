@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
 
 from .errors import SkillError
-from .filesystem import NAME, immediate_entries, inventory, linked, validate_relative_path
+from .filesystem import (
+    NAME,
+    executable_bits,
+    immediate_entries,
+    inventory,
+    linked,
+    validate_relative_path,
+)
 from .skills import manifest
 from .types import Diff, FileHashes, SkillLock
 
@@ -59,17 +67,20 @@ def install(
             raise SkillError(f"Existing skill differs; no overwrite: {dest}")
         plan.append((dest, diff["status"]))
     if apply:
-        for dest, status in plan:
-            if status == "missing":
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.mkdir(exist_ok=False)
-                try:
+        created = []
+        try:
+            for dest, status in plan:
+                if status == "missing":
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.mkdir(exist_ok=False)
+                    created.append(dest)
                     shutil.copytree(source, dest, dirs_exist_ok=True)
                     if inventory(dest) != info["files"]:
                         raise SkillError("Copied contents differ from inspected files")
-                except Exception:
-                    shutil.rmtree(dest)
-                    raise
+        except Exception:
+            for dest in reversed(created):
+                shutil.rmtree(dest)
+            raise
     return [
         {
             "destination": str(dest),
@@ -111,21 +122,41 @@ def list_installed(project: Path, targets: Iterable[str]) -> dict[str, list[dict
     return result
 
 
+def require_permission_support(data: SkillLock) -> None:
+    if "executable" in data and os.name != "posix":
+        raise SkillError("Executable-bit locks require a POSIX filesystem")
+
+
+def compare_locked(data: SkillLock, name: str, dest: Path) -> Diff:
+    files = data["skills"][name]
+    result = compare(files, dest)
+    if result["status"] == "identical" and "executable" in data:
+        actual = executable_bits(dest, files)
+        changed = sorted(
+            rel for rel, flag in data["executable"][name].items() if actual[rel] != flag
+        )
+        if changed:
+            result["status"] = "drift"
+            result["changed"] = changed
+    return result
+
+
 def verify_lock(
     data: SkillLock, project: Path, targets: Iterable[str], strict: bool = False
 ) -> dict[str, dict[str, Diff]]:
+    require_permission_support(data)
     result = {}
     for target in targets:
         expected = data["skills"]
         entries = {
-            name: compare(files, destination(project, target, name))
-            for name, files in sorted(expected.items())
+            name: compare_locked(data, name, destination(project, target, name))
+            for name in sorted(expected)
         }
         if strict:
             # destination() validates every existing component without following links.
             root = destination(project, target, next(iter(expected))).parent
             if root.exists():
-                for item in sorted(root.iterdir(), key=lambda p: p.name):
+                for item in immediate_entries(root):
                     if item.name not in expected:
                         # Never enumerate, hash, or execute an unlisted entry.
                         entries[item.name] = {
@@ -142,30 +173,32 @@ def sync_lock(
     data: SkillLock, sources: Path, project: Path, targets: Iterable[str], apply: bool = False
 ) -> list[dict[str, str]]:
     """Preview or restore an approved inventory from local skill source folders."""
+    require_permission_support(data)
+    targets = tuple(targets)
     if linked(sources) or not sources.is_dir():
         raise SkillError("Source root must be an existing, regular, nonlinked directory")
     plan = []
     # Complete the source and destination preflight before any project writes.
     for name, files in sorted(data["skills"].items()):
         source = sources / name
-        if inventory(source) != files:
+        if compare_locked(data, name, source)["status"] != "identical":
             raise SkillError(f"Local source differs from the approved inventory: {name}")
         for target in targets:
             dest = destination(project, target, name)
-            status = compare(files, dest)["status"]
+            status = compare_locked(data, name, dest)["status"]
             if status == "drift":
                 raise SkillError(f"Existing skill differs; no overwrite: {dest}")
             plan.append((name, target, source, dest, files, status))
     if apply:
         created = []
         try:
-            for name, _target, source, dest, files, status in plan:
+            for name, _target, source, dest, _files, status in plan:
                 if status == "missing":
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.mkdir(exist_ok=False)
                     created.append(dest)
                     shutil.copytree(source, dest, dirs_exist_ok=True)
-                    if inventory(dest) != files:
+                    if compare_locked(data, name, dest)["status"] != "identical":
                         raise SkillError(
                             f"Copied contents differ from the approved inventory: {name}"
                         )

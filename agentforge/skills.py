@@ -55,12 +55,12 @@ def standard_fields(text: str) -> dict[str, Any]:
         ) -> dict[Hashable, Any]:
             result: dict[Hashable, Any] = {}
             for key_node, value_node in node.value:
-                key = self.construct_object(key_node, deep=deep)
+                key = self.construct_object(key_node, deep=deep)  # type: ignore[no-untyped-call]
                 if not isinstance(key, str):
                     raise SkillError("Frontmatter mapping keys must be strings")
                 if key in result:
                     raise SkillError(f"Duplicate YAML key: {key}")
-                result[key] = self.construct_object(value_node, deep=deep)
+                result[key] = self.construct_object(value_node, deep=deep)  # type: ignore[no-untyped-call]
             return result
 
     try:

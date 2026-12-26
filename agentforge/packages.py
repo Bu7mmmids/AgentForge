@@ -20,6 +20,7 @@ from .package_index import (
     resolve,
     version_ok,
 )
+from .recovery import recover
 from .reporting import dashboard, verify_packages
 from .transactions import reconcile
 from .workspace import TARGETS
@@ -64,6 +65,14 @@ def add_package_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     apply.add_argument(
         "--apply", action="store_true", help="Explicitly write; old content retained"
     )
+    recovery = commands.add_parser(
+        "recover", help="Preview recovery of an interrupted v0.7 package transaction"
+    )
+    recovery.add_argument("transaction", help="Transaction directory name inside the project")
+    recovery.add_argument("--project", type=Path, default=Path.cwd())
+    recovery.add_argument(
+        "--apply", action="store_true", help="Explicitly restore reviewed old state"
+    )
     for command in ("verify", "dashboard"):
         check = commands.add_parser(
             command,
@@ -81,6 +90,8 @@ def add_package_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
 def package_command(args: argparse.Namespace) -> int:
     if args.package_command == "versions":
         write_json(package_versions(args.registry, args.name))
+    elif args.package_command == "recover":
+        write_json(recover(args.project, args.transaction, args.apply))
     elif args.package_command == "resolve":
         if bool(args.requests) == bool(args.empty):
             raise SkillError("Provide packages or --empty, but not both")

@@ -33,6 +33,7 @@ try:
         assert view.apply_button.instate(["disabled"])
         view.verify()
         assert '"status": "identical"' in view.report.get("1.0", "end")
+        assert "IDENTICAL" in view.summary.get("1.0", "end")
     print("Tk desktop rendered; preview, invalidation, apply and verify succeeded")
 finally:
     root.destroy()
