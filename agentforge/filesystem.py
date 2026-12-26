@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import stat
 import unicodedata
@@ -98,3 +99,12 @@ def immediate_entries(root: Path) -> list[Path]:
             raise SkillError("Directory exceeds the 10,000-entry listing limit")
         entries.append(item)
     return sorted(entries, key=lambda item: item.name)
+
+
+def executable_bits(root: Path, files: FileHashes) -> dict[str, bool]:
+    """Portable owner-executable bit on POSIX; never claim verification on Windows."""
+    if os.name != "posix":
+        raise SkillError("Executable-bit locks require a POSIX filesystem")
+    if inventory(root) != files:
+        raise SkillError("Files differ from the reviewed inventory")
+    return {rel: bool((root / rel).stat().st_mode & stat.S_IXUSR) for rel in files}

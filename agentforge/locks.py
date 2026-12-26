@@ -9,21 +9,37 @@ from pathlib import Path
 from typing import Any, cast
 
 from .errors import SkillError
-from .filesystem import MAX_BYTES, MAX_ENTRIES, NAME, linked, register_path, validate_relative_path
+from .filesystem import (
+    MAX_BYTES,
+    MAX_ENTRIES,
+    NAME,
+    executable_bits,
+    linked,
+    register_path,
+    validate_relative_path,
+)
 from .skills import manifest
 from .types import SkillLock
 
 
-def build_lock(sources: Iterable[Path], profile: str = "portable") -> SkillLock:
+def build_lock(
+    sources: Iterable[Path], profile: str = "portable", permissions: bool = False
+) -> SkillLock:
     skills = {}
+    executable = {}
     for source in sources:
         info = manifest(source, profile)
         if info["name"] in skills:
             raise SkillError(f"Duplicate skill: {info['name']}")
         skills[info["name"]] = info["files"]
+        if permissions:
+            executable[info["name"]] = executable_bits(source, info["files"])
     if not skills:
         raise SkillError("At least one skill is required")
     lock: SkillLock = {"schema": 1, "skills": skills}
+    if permissions:
+        lock["schema"] = 2
+        lock["executable"] = executable
     # Count the worst-case line endings used by the CLI on Windows.
     serialized = json.dumps(lock, indent=2, sort_keys=True).replace("\n", "\r\n") + "\r\n"
     if len(serialized.encode("utf-8")) > MAX_BYTES:
@@ -55,16 +71,17 @@ def load_lock(path: Path) -> SkillLock:
 def validate_lock(data: object) -> SkillLock:
     if (
         not isinstance(data, dict)
-        or set(data) != {"schema", "skills"}
-        or type(data["schema"]) is not int
-        or data["schema"] != 1
+        or type(data.get("schema")) is not int
+        or data["schema"] not in (1, 2)
+        or set(data)
+        != ({"schema", "skills"} if data["schema"] == 1 else {"schema", "skills", "executable"})
     ):
         raise SkillError("Unsupported lockfile schema")
     skills = data["skills"]
     if not isinstance(skills, dict) or not skills:
         raise SkillError("Expected a nonempty skills mapping")
     for name, files in skills.items():
-        if len(name) > 64 or not NAME.fullmatch(name):
+        if not isinstance(name, str) or len(name) > 64 or not NAME.fullmatch(name):
             raise SkillError(f"Invalid locked skill name: {name}")
         validate_relative_path(name)
         if not isinstance(files, dict) or "SKILL.md" not in files:
@@ -73,12 +90,27 @@ def validate_lock(data: object) -> SkillLock:
             raise SkillError("Locked skill exceeds the maximum entry count")
         seen: dict[str, str] = {}
         for rel, digest in files.items():
+            if not isinstance(rel, str):
+                raise SkillError("Lock paths must be strings")
             parts = validate_relative_path(rel)
             register_path(parts, seen)
             if any("/".join(parts[:length]) in files for length in range(1, len(parts))):
                 raise SkillError(f"Lockfile path has a file as a parent: {rel!r}")
             if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
                 raise SkillError(f"Invalid SHA-256 digest: {rel}")
+    if data["schema"] == 2:
+        modes = data["executable"]
+        if not isinstance(modes, dict) or set(modes) != set(skills):
+            raise SkillError("Executable inventory must match locked skills")
+        for name, flags in modes.items():
+            if (
+                not isinstance(flags, dict)
+                or set(flags) != set(skills[name])
+                or any(type(flag) is not bool for flag in flags.values())
+            ):
+                raise SkillError(
+                    "Executable inventory must contain a boolean for every locked file"
+                )
     return cast(SkillLock, data)
 
 

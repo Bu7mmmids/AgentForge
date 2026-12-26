@@ -88,6 +88,11 @@ def build_parser() -> argparse.ArgumentParser:
     lock_cmd.add_argument("skills", type=Path, nargs="+")
     lock_cmd.add_argument("--profile", choices=["portable", "standard"], default="portable")
     lock_cmd.add_argument(
+        "--permissions",
+        action="store_true",
+        help="Record owner-executable bits (POSIX only; schema 2)",
+    )
+    lock_cmd.add_argument(
         "--output", type=Path, help="Create a UTF-8 lockfile; never replace an existing file"
     )
     verify_cmd = sub.add_parser("verify-lock", help="Check installed skills against a lockfile")
@@ -120,11 +125,27 @@ def build_parser() -> argparse.ArgumentParser:
     from .registry import add_registry_parser
 
     add_registry_parser(sub)
+    doctor = sub.add_parser(
+        "doctor", help="Check your local project and optional components without writing"
+    )
+    doctor.add_argument("--project", type=Path, default=Path.cwd())
+    doctor.add_argument("--json", action="store_true", help="Machine-readable diagnostics")
+    sub.add_parser("demo", help="Run a safe disposable preview, install and verification example")
     sub.add_parser("gui", help="Open the local interactive package manager (Tk required)")
     return p
 
 
 def dispatch(args: argparse.Namespace) -> int:
+    if args.command == "doctor":
+        from .onboarding import print_doctor
+
+        print_doctor(args.project, args.json)
+        return 0
+    if args.command == "demo":
+        from .onboarding import demo
+
+        print("\n".join(demo()))
+        return 0
     if args.command == "gui":
         from .gui import launch
 
@@ -142,7 +163,7 @@ def dispatch(args: argparse.Namespace) -> int:
         print(json.dumps(result, indent=2))
         return 1 if any(item["status"] == "invalid" for item in result) else 0
     if args.command == "lock":
-        write_json(build_lock(args.skills, args.profile), args.output)
+        write_json(build_lock(args.skills, args.profile, args.permissions), args.output)
         return 0
     if args.command == "package":
         from .packages import package_command

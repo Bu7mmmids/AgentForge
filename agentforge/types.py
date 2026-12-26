@@ -19,7 +19,11 @@ class ManifestInfo(ManifestExtras):
     files: FileHashes
 
 
-class SkillLock(TypedDict):
+class SkillLockOptions(TypedDict, total=False):
+    executable: dict[str, dict[str, bool]]
+
+
+class SkillLock(SkillLockOptions):
     schema: int
     skills: dict[str, FileHashes]
 

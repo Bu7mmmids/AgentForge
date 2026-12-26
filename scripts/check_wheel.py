@@ -62,6 +62,10 @@ def check(wheel):
         if run([str(cli), "--version"]).strip() != f"agentforge {version}":
             raise ValueError("CLI version does not match wheel metadata")
         run([str(cli), "validate", str(source)])
+        run([str(cli), "doctor", "--project", str(project), "--json"])
+        run([str(cli), "demo"])
+        if any(project.iterdir()):
+            raise ValueError("Onboarding commands wrote into the project")
         # Keep only reviewed source skills in the catalog; no unrelated temp directories.
         sources = root / "sources"
         sources.mkdir()

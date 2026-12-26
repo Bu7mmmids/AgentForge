@@ -58,3 +58,30 @@ python -m agentforge package apply empty.json --previous next.json --registry re
 Keep the new lock as the actual last-applied lock only after successful application and verification. The tool does not maintain implicit installed-version state. For an update or removal, the displaced skill directories are retained under the reported `.agentforge-transaction-*/backup/` directory. Keep these backups private and excluded from version control; review them before any manual cleanup. The staging and backup location must be on a compatible local filesystem. On an ordinary failure, AgentForge attempts to restore earlier changes; interruptions, rollback errors and concurrent filesystem mutations may leave partial state and a recovery directory. Do not run concurrent writes, or use the tool against a hostile filesystem.
 
 Hashes establish content identity, not safety or authenticity. Review registry commits, package metadata, skill contents and locks; no cryptographic package signatures or hosted registry API are provided. Package metadata and the local registry layout are AgentForge conventions, not official Claude Code or Codex formats. The dashboard checks integrity, not successful use within an AI agent.
+
+## Recover an interrupted package transaction (v0.7)
+
+If the process stops during a versioned package apply, stop all writers to the
+project. Locate the reported or retained `.agentforge-transaction-*` directory.
+Review its `recovery.json` against the trusted previous and desired package locks.
+Then use the exact directory name (not a path outside your project):
+
+```sh
+agentforge package recover .agentforge-transaction-EXAMPLE --project .
+# Only after reviewing the planned moves:
+agentforge package recover .agentforge-transaction-EXAMPLE --project . --apply
+```
+
+The preview is read-only. Apply moves verified newly installed content back to
+staging, then restores verified original directories from backup; nothing is
+deleted. A completed transaction is refused. Missing, altered, or linked paths
+cause refusal, not blind restoration. After a successful recovery, verify the
+previous lock and retain recovery files privately until reviewed. Re-running
+recovery after the old state has been restored reports no moves.
+
+This is for interrupted v0.7 package transactions with a complete valid record,
+not legacy recovery directories, ordinary single-skill or batch restoration, or
+a damaged filesystem. A crash before the plan is recorded cannot have moved
+installed packages, but may have left staging files. File writes are flushed,
+but power-loss durability of directory renames is not guaranteed. Do not trust
+a recovery record supplied by someone else.

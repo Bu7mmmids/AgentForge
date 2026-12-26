@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from .errors import SkillError
 from .gui import Selection, Session
+from .presentation import summarize
 
 
 class DesktopWindow:
@@ -74,8 +75,17 @@ class DesktopWindow:
         ttk.Label(self.content, textvariable=self.status, wraplength=680).grid(
             row=10, column=0, columnspan=3, sticky="ew", pady=(10, 0)
         )
-        frame = ttk.Frame(self.content)
-        frame.grid(row=9, column=0, columnspan=3, sticky="nsew")
+        tabs = ttk.Notebook(self.content)
+        tabs.grid(row=9, column=0, columnspan=3, sticky="nsew")
+        summary_frame = ttk.Frame(tabs)
+        frame = ttk.Frame(tabs)
+        tabs.add(summary_frame, text="Summary")
+        tabs.add(frame, text="JSON details")
+        self.summary = tk.Text(summary_frame, wrap="word", height=15, state="disabled")
+        scrollbar = ttk.Scrollbar(summary_frame, orient="vertical", command=self.summary.yview)
+        self.summary.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self.summary.pack(side="left", fill="both", expand=True)
         self.report = tk.Text(frame, wrap="none", height=15, state="disabled", font="TkFixedFont")
         scroll_y = ttk.Scrollbar(frame, orient="vertical", command=self.report.yview)
         scroll_x = ttk.Scrollbar(frame, orient="horizontal", command=self.report.xview)
@@ -116,6 +126,10 @@ class DesktopWindow:
             self.fields[key].set(value)
 
     def show(self, data: object, message: str) -> None:
+        self.summary.configure(state="normal")
+        self.summary.delete("1.0", "end")
+        self.summary.insert("1.0", summarize(data))
+        self.summary.configure(state="disabled")
         self.report.configure(state="normal")
         self.report.delete("1.0", "end")
         self.report.insert("1.0", json.dumps(data, indent=2, ensure_ascii=True))
@@ -140,6 +154,7 @@ class DesktopWindow:
     def reset(self, *_: object) -> None:
         self.session.approved = None
         self.apply_button.configure(state="disabled")
+        self.status.set("Inputs changed. Preview again before applying.")
 
     def guard(self, action: Callable[[], None]) -> None:
         try:
