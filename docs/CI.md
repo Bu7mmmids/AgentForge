@@ -13,11 +13,11 @@ agentforge lock skills/release-check > skills.lock.json
 agentforge verify-lock skills.lock.json --project .
 ```
 
-Commit the lockfile and installed skill trees, or, with CLI v0.3.0 or later, provision the approved copies with `agentforge sync-lock skills.lock.json --source skills --project . --apply` before verification. The source folders and reviewed lock must already be available in the checkout. The inventory hashes raw bytes, so ensure that line-ending conversion does not change locked files on different runners. Review changes to both the files and lockfile before merging.
+Commit the lockfile and installed skill trees, or, provision the approved copies with `agentforge sync-lock skills.lock.json --source skills --project . --apply` before verification. The source folders and reviewed lock must already be available in the checkout. The inventory hashes raw bytes, so ensure that line-ending conversion does not change locked files on different runners. Review changes to both the files and lockfile before merging.
 
 ## Workflow
 
-Create `.github/workflows/skills.yml` in a consumer repository. This example pins the verified v0.3.0 AgentForge action to its full commit SHA. Review the source before use and review/pin the other actions in a production workflow as well.
+Create `.github/workflows/skills.yml` in a consumer repository. This example pins a previously verified AgentForge action and the setup actions to full commit SHAs. Review each pinned source before use; update pins through reviewed changes.
 
 ```yaml
 name: Verify agent skills
@@ -28,8 +28,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - uses: Bu7mmmids/AgentForge@cf4bb23b4a752353e170a09ccdab9973eb596edf
