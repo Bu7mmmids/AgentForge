@@ -371,6 +371,7 @@ def main(argv=None):
     lock_cmd = sub.add_parser("lock", help="Print a deterministic JSON skill lockfile")
     lock_cmd.add_argument("skills", type=Path, nargs="+")
     lock_cmd.add_argument("--profile", choices=["portable", "standard"], default="portable")
+    lock_cmd.add_argument("--output", type=Path, help="Create a UTF-8 lockfile; never replace an existing file")
     verify_cmd = sub.add_parser("verify-lock", help="Check installed skills against a lockfile")
     verify_cmd.add_argument("lockfile", type=Path)
     verify_cmd.add_argument("--project", type=Path, default=Path.cwd())
@@ -385,7 +386,21 @@ def main(argv=None):
     args = p.parse_args(argv)
     try:
         if args.command == "lock":
-            print(json.dumps(build_lock(args.skills, args.profile), indent=2, sort_keys=True))
+            serialized = json.dumps(build_lock(args.skills, args.profile), indent=2, sort_keys=True) + "\n"
+            if args.output is None:
+                print(serialized, end="")
+            else:
+                # Exclusive creation avoids truncating existing approvals, including links.
+                # The path is explicitly selected by the user; its parent must already exist.
+                output = args.output.open("xb")
+                try:
+                    with output:
+                        output.write(serialized.encode("utf-8"))
+                except OSError:
+                    # Remove an incomplete new lockfile after ordinary write errors.
+                    # Concurrent mutation and interruptions are outside our guarantees.
+                    args.output.unlink()
+                    raise
             return 0
         if args.command == "verify-lock":
             targets = list(TARGETS) if args.target == "both" else [args.target]

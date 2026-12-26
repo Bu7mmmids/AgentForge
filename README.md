@@ -57,6 +57,8 @@ python -m agentforge lock skills/release-check skills/issue-triage > skills.lock
 python -m agentforge verify-lock skills.lock.json --project . --target both
 ```
 
+In the development version, use `agentforge lock skills/release-check skills/issue-triage --output skills.lock.json` to create UTF-8 JSON directly, avoiding shell-specific output encoding. The file must not already exist; review and deliberately move or rename an old lock before replacing it. Write lockfiles outside the inventoried skill folders. The existing stdout mode is unchanged.
+
 Install all locked skills first using the normal preview and apply commands, or restore the reviewed set with `sync-lock` as shown below. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. By default, unlisted skill folders are not considered. Use `agentforge verify-lock skills.lock.json --strict` to reject every additional immediate entry in the selected project skill roots, including loose files, folders and symbolic links. This mode is useful when all project skills must be explicitly approved; user-level skill directories are outside its scope. Review the lockfile and source provenance before trusting it.
 
 ## Restore an approved skill set (v0.3.0)

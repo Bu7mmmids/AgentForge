@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Write a deterministic UTF-8 lockfile directly with `lock --output PATH`, avoiding shell-dependent encoding and rejecting existing files.
+
 ## 0.3.0
 
 - Restore all approved skills from a reviewed lockfile and local source root with one explicit, preflighted batch command.
