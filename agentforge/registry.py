@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, NoReturn, cast
 
 from .errors import SkillError
-from .filesystem import MAX_BYTES, immediate_entries, linked
+from .filesystem import MAX_BYTES, immediate_entries, linked, read_bounded
 from .locks import unique_json_fields, validate_lock, write_json
 from .package_index import metadata, name_ok, require_map, resolve, version_ok
 from .skills import manifest
@@ -121,7 +121,7 @@ def validate_dependency_root(records: BundleRecords, root: tuple[str, str]) -> N
 def load_bundle(path: Path) -> BundleRecords:
     if linked(path) or not path.is_file() or path.stat().st_size > MAX_BYTES:
         raise SkillError("Expected a bounded, nonlinked registry bundle file")
-    return parse_bundle(path.read_bytes())
+    return parse_bundle(read_bounded(path, MAX_BYTES, "Registry bundle exceeds 10 MiB"))
 
 
 def make_bundle(registry: Path) -> bytes:
@@ -140,7 +140,9 @@ def make_bundle(registry: Path) -> bytes:
             info = manifest(source, meta["profile"])
             files: dict[str, BundleFile] = {}
             for path, expected in info["files"].items():
-                payload = (source / path).read_bytes()
+                payload = read_bounded(
+                    source / path, MAX_BYTES, "Registry source file exceeds 10 MiB"
+                )
                 if digest(payload) != expected:
                     raise SkillError("Source changed while producing bundle")
                 encoded = base64.b64encode(payload).decode("ascii")

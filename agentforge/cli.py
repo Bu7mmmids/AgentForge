@@ -66,10 +66,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
-    for action in ("validate", "inspect", "install", "diff"):
-        cmd = sub.add_parser(action)
-        cmd.add_argument("skill", type=Path)
-        cmd.add_argument("--profile", choices=["portable", "standard"], default="portable")
+    skill_help = {
+        "validate": "Check a local skill manifest and portable paths",
+        "inspect": "Show a skill manifest and file hashes as JSON",
+        "install": "Preview or explicitly install a reviewed local skill",
+        "diff": "Compare a source skill with installed copies",
+    }
+    for action, description in skill_help.items():
+        cmd = sub.add_parser(action, help=description, description=description)
+        cmd.add_argument("skill", type=Path, help="Path to the local skill directory")
+        cmd.add_argument(
+            "--profile",
+            choices=["portable", "standard"],
+            default="portable",
+            help="Portable frontmatter (default) or optional standard YAML profile",
+        )
         if action in {"install", "diff"}:
             cmd.add_argument("--project", type=Path, default=Path.cwd())
             cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")

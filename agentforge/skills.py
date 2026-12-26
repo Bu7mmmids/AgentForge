@@ -7,7 +7,15 @@ from pathlib import Path
 from typing import Any, cast
 
 from .errors import SkillError
-from .filesystem import NAME, immediate_entries, inventory, linked, validate_relative_path
+from .filesystem import (
+    MAX_BYTES,
+    NAME,
+    immediate_entries,
+    inventory,
+    linked,
+    read_bounded,
+    validate_relative_path,
+)
 from .types import ManifestInfo
 
 
@@ -102,7 +110,8 @@ def manifest(root: Path, profile: str = "portable") -> ManifestInfo:
     if "SKILL.md" not in files:
         raise SkillError(f"Missing SKILL.md: {root}")
     try:
-        lines = (root / "SKILL.md").read_text(encoding="utf-8").splitlines()
+        raw = read_bounded(root / "SKILL.md", MAX_BYTES, "SKILL.md exceeds 10 MiB")
+        lines = raw.decode("utf-8").splitlines()
     except UnicodeError as exc:
         raise SkillError("SKILL.md must be UTF-8") from exc
     if not lines or lines[0] != "---":

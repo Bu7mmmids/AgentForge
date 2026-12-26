@@ -15,6 +15,7 @@ from .filesystem import (
     NAME,
     executable_bits,
     linked,
+    read_bounded,
     register_path,
     validate_relative_path,
 )
@@ -62,7 +63,8 @@ def load_lock(path: Path) -> SkillLock:
     if path.stat().st_size > MAX_BYTES:
         raise SkillError("Lockfile exceeds 10 MiB")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_fields)
+        raw = read_bounded(path, MAX_BYTES, "Lockfile exceeds 10 MiB")
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_fields)
     except (UnicodeError, ValueError, RecursionError) as exc:
         raise SkillError("Invalid UTF-8 JSON lockfile") from exc
     return validate_lock(data)
