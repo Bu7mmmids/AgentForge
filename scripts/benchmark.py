@@ -81,15 +81,15 @@ def benchmark_repeated(file_count: int, bytes_per_file: int, repeat: int) -> dic
     """Measure latency without tracing; measure memory in a separate verified run."""
     if not 1 <= repeat <= 20:
         raise ValueError("Use 1–20 repetitions")
-    samples = [
-        benchmark(file_count, bytes_per_file, trace_memory=False)["seconds"]
-        for _ in range(repeat)
-    ]
+    samples = []
+    for _ in range(repeat):
+        sample = benchmark(file_count, bytes_per_file, trace_memory=False)
+        samples.append(sample["seconds"])
     report = benchmark(file_count, bytes_per_file)
-    report["seconds"] = {
-        key: round(statistics.median(sample[key] for sample in samples), 4)
-        for key in samples[0]
-    }
+    medians = {}
+    for key in samples[0]:
+        medians[key] = round(statistics.median(sample[key] for sample in samples), 4)
+    report["seconds"] = medians
     report["timing_samples"] = samples
     report["timing_repetitions"] = repeat
     report["timing_memory_traced"] = False
