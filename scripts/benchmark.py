@@ -100,8 +100,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--files", type=int, default=128)
     parser.add_argument("--bytes-per-file", type=int, default=32768)
-    parser.add_argument(
-        "--repeat", type=int, default=1, help="Untraced timing repetitions (1–20)"
-    )
+    parser.add_argument("--repeat", type=int, default=1, help="Untraced timing runs (1–20)")
     args = parser.parse_args()
     print(json.dumps(benchmark_repeated(args.files, args.bytes_per_file, args.repeat), indent=2))
