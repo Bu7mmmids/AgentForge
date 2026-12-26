@@ -14,6 +14,7 @@ from .filesystem import (
     NAME,
     immediate_entries,
     linked,
+    read_bounded,
     validate_relative_path,
 )
 from .locks import unique_json_fields, validate_lock
@@ -52,7 +53,8 @@ def read_json(path: Path, limit: int = MAX_BYTES) -> Any:
     if linked(path) or not path.is_file() or path.stat().st_size > limit:
         raise SkillError(f"Expected a bounded, regular JSON file: {path}")
     try:
-        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_fields)
+        raw = read_bounded(path, limit, f"JSON file exceeds size limit: {path}")
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_fields)
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise SkillError(f"Invalid JSON file: {path}") from exc
 

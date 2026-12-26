@@ -16,6 +16,11 @@ The demo operates only in a disposable temporary directory. No credentials,
 cloud subscription or AI agent are needed. It tests the preview, installation
 into both layouts, integrity verification, and deliberate drift detection.
 
+The main command help lists the available workflows and their purpose.
+For detailed options use `agentforge install --help` or
+`agentforge package --help`. If you prefer the graphical interface, run
+`agentforge gui` (requires Tk and a display).
+
 ## 2. First real project
 
 Use a reviewed local skill directory named to match the name in its SKILL.md

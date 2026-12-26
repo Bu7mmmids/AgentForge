@@ -59,6 +59,17 @@ def register_path(parts: list[str], seen: dict[str, str]) -> None:
         seen[key] = actual
 
 
+def read_bounded(path: Path, limit: int, error: str) -> bytes:
+    """Limit actual reads as well as preflight sizes; reject nonregular files."""
+    if linked(path) or not path.is_file():
+        raise SkillError(f"Expected a regular nonlinked file: {path}")
+    with path.open("rb") as handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise SkillError(error)
+    return raw
+
+
 def inventory(root: Path) -> FileHashes:
     if linked(root) or not root.is_dir():
         raise SkillError(f"Not a regular skill directory: {root}")
@@ -82,10 +93,13 @@ def inventory(root: Path) -> FileHashes:
                 continue
             if not item.is_file():
                 raise SkillError(f"Not a regular file: {item}")
-            total += item.stat().st_size
-            if total > MAX_BYTES:
-                raise SkillError("Skill exceeds the 10 MiB inspection limit")
-            result[rel] = hashlib.sha256(item.read_bytes()).hexdigest()
+            remaining = MAX_BYTES - total
+            error = "Skill exceeds the 10 MiB inspection limit"
+            if item.stat().st_size > remaining:
+                raise SkillError(error)
+            raw = read_bounded(item, remaining, error)
+            total += len(raw)
+            result[rel] = hashlib.sha256(raw).hexdigest()
     return dict(sorted(result.items()))
 
 
