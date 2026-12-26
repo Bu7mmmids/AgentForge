@@ -62,7 +62,7 @@ The catalog scans immediate source directories, validating each skill with the s
 
 The list command reports immediate installed entries and whether a regular manifest is present without reading skill contents. It does not attest to validity, integrity, or agent enablement; run `verify-lock` for integrity. Both lists are read-only and assume no concurrent filesystem changes.
 
-Current scope: a local-first package-management workflow (discover, inspect, lock, preview, install, restore and verify). Remote registries, dependency resolution, semantic version selection, signed provenance, upgrades and uninstallation are not implemented.
+For a versioned local package registry, exact dependency resolution, reviewed updates/removals and a read-only HTML status dashboard, see the [package manager guide](docs/PACKAGES.md). External registry publishing, automatic downloads, version ranges, signatures and a graphical write interface are not implemented.
 
 ## Reproducible skill inventories
 

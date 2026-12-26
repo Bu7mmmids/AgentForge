@@ -2,6 +2,7 @@
 
 ## 0.4.0 (candidate)
 
+- Add a versioned offline registry, exact dependency resolution, explicit lock-to-lock upgrades and removals with retained backups, verification, and a read-only HTML dashboard.
 - Discover validated skills in a local catalog with search; list installed project-local skill entries without reading their contents.
 - Write a deterministic UTF-8 lockfile directly with `lock --output PATH`, avoiding shell-dependent encoding and rejecting existing files.
 

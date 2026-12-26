@@ -4,6 +4,7 @@ import json
 from email.parser import BytesParser
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import tempfile
 import venv
@@ -82,7 +83,26 @@ def check(wheel):
         installed = project / ".claude/skills/sample-skill/SKILL.md"
         installed.write_text("Changed content", encoding="utf-8")
         run([str(cli), "verify-lock", str(lock), "--project", str(project)], expected=1)
-        print(f"AgentForge {version}: wheel metadata, clean installation, entry point, batch restore and drift smoke test passed.")
+        registry = root / "registry"
+        package = registry / "sample-skill" / "1.0.0"
+        package.mkdir(parents=True)
+        shutil.copytree(source,package / "sample-skill")
+        (package / "package.json").write_text(json.dumps({
+            "name":"sample-skill","version":"1.0.0","requires":{},"profile":"portable"}),encoding="utf-8")
+        package_lock = root / "packages.json"
+        consumer = root / "package-consumer"
+        consumer.mkdir()
+        run([str(cli),"package","resolve","sample-skill@1.0.0","--registry",str(registry),"--output",str(package_lock)])
+        run([str(cli),"package","apply",str(package_lock),"--registry",str(registry),"--project",str(consumer)])
+        if any(consumer.iterdir()):
+            raise ValueError("Package preview wrote to the project")
+        run([str(cli),"package","apply",str(package_lock),"--registry",str(registry),"--project",str(consumer),"--apply"])
+        run([str(cli),"package","verify",str(package_lock),"--project",str(consumer)])
+        report = root / "status.html"
+        run([str(cli),"package","dashboard",str(package_lock),"--project",str(consumer),"--output",str(report)])
+        if "identical" not in report.read_text(encoding="utf-8"):
+            raise ValueError("Package dashboard missing verified status")
+        print(f"AgentForge {version}: wheel metadata, clean installation, entry point, catalog, package resolution, install, dashboard, batch restore and drift smoke test passed.")
 
 
 if __name__ == "__main__":

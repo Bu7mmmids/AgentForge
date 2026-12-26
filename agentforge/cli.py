@@ -336,6 +336,10 @@ def load_lock(path):
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_fields)
     except (UnicodeError, ValueError, RecursionError) as exc:
         raise SkillError("Invalid UTF-8 JSON lockfile") from exc
+    return validate_lock(data)
+
+
+def validate_lock(data):
     if not isinstance(data, dict) or set(data) != {"schema", "skills"} or type(data["schema"]) is not int or data["schema"] != 1:
         raise SkillError("Unsupported lockfile schema")
     skills = data["skills"]
@@ -417,6 +421,23 @@ def sync_lock(data, sources, project, targets, apply=False):
             for name, target, source, dest, files, status in plan]
 
 
+def write_json(data, output=None):
+    serialized = json.dumps(data, indent=2, sort_keys=True) + "\n"
+    if len(serialized.replace("\n", "\r\n").encode("utf-8")) > MAX_BYTES:
+        raise SkillError("Generated JSON exceeds the 10 MiB size limit")
+    if output is None:
+        print(serialized, end="")
+        return
+    # Exclusive creation; never truncate an existing file or link.
+    handle = output.open("xb")
+    try:
+        with handle:
+            handle.write(serialized.encode("utf-8"))
+    except OSError:
+        output.unlink()
+        raise
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="agentforge", description=__doc__)
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -452,6 +473,8 @@ def main(argv=None):
     sync_cmd.add_argument("--project", type=Path, default=Path.cwd())
     sync_cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
     sync_cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
+    from .packages import add_package_parser
+    add_package_parser(sub)
     args = p.parse_args(argv)
     try:
         if args.command == "list":
@@ -463,22 +486,11 @@ def main(argv=None):
             print(json.dumps(result, indent=2))
             return 1 if any(item["status"] == "invalid" for item in result) else 0
         if args.command == "lock":
-            serialized = json.dumps(build_lock(args.skills, args.profile), indent=2, sort_keys=True) + "\n"
-            if args.output is None:
-                print(serialized, end="")
-            else:
-                # Exclusive creation avoids truncating existing approvals, including links.
-                # The path is explicitly selected by the user; its parent must already exist.
-                output = args.output.open("xb")
-                try:
-                    with output:
-                        output.write(serialized.encode("utf-8"))
-                except OSError:
-                    # Remove an incomplete new lockfile after ordinary write errors.
-                    # Concurrent mutation and interruptions are outside our guarantees.
-                    args.output.unlink()
-                    raise
+            write_json(build_lock(args.skills, args.profile), args.output)
             return 0
+        if args.command == "package":
+            from .packages import package_command
+            return package_command(args)
         if args.command == "verify-lock":
             targets = list(TARGETS) if args.target == "both" else [args.target]
             result = verify_lock(load_lock(args.lockfile), args.project, targets, strict=args.strict)
