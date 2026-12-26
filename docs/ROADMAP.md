@@ -10,11 +10,11 @@ artificial activity or promised dates.
   registry provenance, transaction recovery and supply-chain controls.
 - Collect genuine first-run feedback on supported platforms; reproduce reported
   failures before modifying the installation workflow.
-- Extend real-display tests on Windows and macOS when supported runners are
-  available, in addition to current Linux virtual-display and headless checks.
+- Verify native Windows and macOS GUI smoke results for each candidate in
+  addition to Linux virtual-display tests. Collect real desktop feedback.
 - Compare bounded performance measurements on representative hardware.
-- Evaluate signed provenance for registry bundles and releases. Hashes alone
-  establish content identity, not publisher identity.
+- Validate the attested candidate workflow end to end before using it for a
+  future release. Hashes alone establish content identity, not publisher identity.
 
 See [contributing](../CONTRIBUTING.md) and the
 [security disclosure policy](../SECURITY.md) to report findings.

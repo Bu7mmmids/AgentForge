@@ -38,14 +38,33 @@ class RepositoryHygieneTests(unittest.TestCase):
                     self.assertRegex(action, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
     def test_checkout_does_not_persist_credentials(self):
-        source = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        checkouts = re.findall(r"(?m)^\s*- uses: actions/checkout@[^\n]+", source)
-        self.assertTrue(checkouts)
-        for match in re.finditer(r"(?m)^([ ]*)- uses: actions/checkout@[^\n]+\n", source):
-            following = source[match.end() :]
-            indent = match.group(1)
-            self.assertTrue(
-                following.startswith(
-                    indent + "  with:\n" + indent + "    persist-credentials: false\n"
-                )
-            )
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            source = workflow.read_text(encoding="utf-8")
+            checkouts = re.findall(r"(?m)^\s*- uses: actions/checkout@[^\n]+", source)
+            self.assertTrue(checkouts, workflow.name)
+            for match in re.finditer(r"(?m)^([ ]*)- uses: actions/checkout@[^\n]+\n", source):
+                following = source[match.end() :]
+                indent = match.group(1)
+                with self.subTest(workflow=workflow.name):
+                    self.assertTrue(
+                        following.startswith(
+                            indent + "  with:\n" + indent + "    persist-credentials: false\n"
+                        )
+                    )
+
+    def test_candidate_signing_requires_manual_main_build(self):
+        source = (ROOT / ".github" / "workflows" / "attested-candidate.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("on:\n  workflow_dispatch:\n", source)
+        self.assertIn("if: github.ref == 'refs/heads/main'", source)
+        self.assertNotIn("contents: write", source)
+        self.assertNotIn("pull_request", source)
+        self.assertIn("id-token: write", source)
+        self.assertIn("attestations: write", source)
+        self.assertLess(
+            source.index("python scripts/check_wheel.py"), source.index("actions/attest@")
+        )
+        self.assertLess(
+            source.index("gh attestation verify"), source.index("actions/upload-artifact@")
+        )

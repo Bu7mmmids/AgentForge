@@ -29,6 +29,9 @@ jobs:
       - name: Render desktop UI under virtual display
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: xvfb-run -a python scripts/check_gui.py
+      - name: Render desktop UI on native runner
+        if: matrix.os != 'ubuntu-latest' && matrix.python == '3.12'
+        run: python scripts/check_gui.py
       - name: Prepare a consumer project
         shell: bash
         run: |

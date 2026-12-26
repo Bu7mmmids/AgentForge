@@ -11,3 +11,25 @@
 6. Check the public release page, assets and hashes. Record any unresolved limitations in the release notes.
 
 Do not treat self-tests, internal examples or maintainer pull requests as independent adoption evidence. Feedback and integration reports must reflect actual usage.
+
+## Attested release candidates (future releases)
+
+After the candidate source is merged and its full CI run passes, manually run
+**Build attested candidate** from the `main` branch. The workflow builds and
+smoke-tests a wheel, compares a freshly packed registry against the tracked
+bundle, generates SHA-256 sums, and attests all three files using GitHub Actions.
+The workflow has no release or tag write access. It does not publish anything.
+Download the candidate artifact from its successful run, and independently verify
+each file before considering publication. For each file, substitute the exact
+file path and trusted source commit SHA:
+
+```sh
+gh attestation verify FILE --repo Bu7mmmids/AgentForge --signer-workflow Bu7mmmids/AgentForge/.github/workflows/attested-candidate.yml --source-ref refs/heads/main --source-digest COMMIT_SHA --deny-self-hosted-runners
+```
+
+Compare the wheel version and checksums to the intended release, confirm
+reproducibility in isolated builds, and check that the source tag will refer to
+that same reviewed commit. Publish only the attested bytes, never an unrelated
+local rebuild. An attestation proves build provenance, not absence of
+vulnerabilities or independent review. The earlier v0.8.0 release was built
+locally and has checksums, not a CI build attestation.
