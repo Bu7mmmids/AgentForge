@@ -48,4 +48,11 @@ behavioral tests and security review. CI also tests the portable and YAML
 profiles on Linux, Windows and macOS, builds and installs a wheel, and renders
 the Tk interface on Linux under a virtual display. Headless application coverage
 combines statements and branches; CI enforces 95%. The widget view and module
-launcher are excluded from this metric; the GUI has a separate interaction check.
+launcher are excluded from this metric; the GUI has a separate interaction check covering field validation, lock creation,
+dialog cancellation, stale preview rejection, apply and verification.
+
+The workflow pins external actions to reviewed full commit SHAs and disables
+checkout credential persistence. Dependabot proposes weekly GitHub Actions
+updates; review each proposed change and its checks before merging. These
+controls reduce mutable-tag and token exposure risks; they do not constitute
+a dependency audit or independent certification.
