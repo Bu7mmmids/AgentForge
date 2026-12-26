@@ -76,7 +76,9 @@ jobs:
       - name: Type check application
         run: python -m mypy agentforge
       - name: Exercise bounded performance scenario
-        run: python -m scripts.benchmark --files 64 --bytes-per-file 1024
+        run: |
+          python -m scripts.benchmark --files 1000 --bytes-per-file 1024 --repeat 3
+          python -m scripts.benchmark --files 8 --bytes-per-file 1048576 --repeat 3
       - name: Enforce branch and statement coverage
         run: |
           python -m coverage run -m unittest discover -s tests -v
