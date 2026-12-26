@@ -89,6 +89,18 @@ def check(wheel):
         shutil.copytree(source,package / "sample-skill")
         (package / "package.json").write_text(json.dumps({
             "name":"sample-skill","version":"1.0.0","requires":{},"profile":"portable"}),encoding="utf-8")
+        bundle = root / "bundle.json"
+        run([str(cli),"registry","pack","--registry",str(registry),"--output",str(bundle)])
+        listing = json.loads(run([str(cli),"registry","inspect",str(bundle)]))
+        if len(listing) != 1 or listing[0]["name"] != "sample-skill":
+            raise ValueError("Registry bundle inspect did not find sample")
+        unpacked = root / "downloaded-registry"
+        run([str(cli),"registry","unpack",str(bundle),"--output",str(unpacked)])
+        if unpacked.exists():
+            raise ValueError("Registry preview wrote files")
+        run([str(cli),"registry","unpack",str(bundle),"--output",str(unpacked),"--apply"])
+        registry = unpacked
+        run([str(cli),"gui","--help"])
         package_lock = root / "packages.json"
         consumer = root / "package-consumer"
         consumer.mkdir()
@@ -102,7 +114,7 @@ def check(wheel):
         run([str(cli),"package","dashboard",str(package_lock),"--project",str(consumer),"--output",str(report)])
         if "identical" not in report.read_text(encoding="utf-8"):
             raise ValueError("Package dashboard missing verified status")
-        print(f"AgentForge {version}: wheel metadata, clean installation, entry point, catalog, package resolution, install, dashboard, batch restore and drift smoke test passed.")
+        print(f"AgentForge {version}: wheel metadata, clean installation, entry point, catalog, registry bundle, package resolution, install, dashboard, batch restore and drift smoke test passed.")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
-# Local package manager (v0.4.0 candidate)
+# Local package manager
 
-Use the checked-out source or the matching published package once released. All operations are offline; AgentForge does not fetch code, execute skills, or contact external registries. The repository includes a small demonstration registry. Teams may maintain their own local Git-backed registry and distribute reviewed commits through their existing Git workflow.
+Use v0.4.0 or newer. Package operations are offline and never execute skills. The repository includes a small example registry. v0.5 adds [explicit pinned GitHub bundle downloads](REGISTRY.md) and a [desktop interface](DESKTOP.md). Teams may maintain their own local Git-backed registry.
 
 ## Registry layout
 
@@ -57,4 +57,4 @@ python -m agentforge package apply empty.json --previous next.json --registry re
 
 Keep the new lock as the actual last-applied lock only after successful application and verification. The tool does not maintain implicit installed-version state. For an update or removal, the displaced skill directories are retained under the reported `.agentforge-transaction-*/backup/` directory. Keep these backups private and excluded from version control; review them before any manual cleanup. The staging and backup location must be on a compatible local filesystem. On an ordinary failure, AgentForge attempts to restore earlier changes; interruptions, rollback errors and concurrent filesystem mutations may leave partial state and a recovery directory. Do not run concurrent writes, or use the tool against a hostile filesystem.
 
-Hashes establish content identity, not safety or authenticity. Review registry commits, package metadata, skill contents and locks; no cryptographic signatures or remote registry service are provided. Package metadata and the local registry layout are AgentForge conventions, not official Claude Code or Codex formats. The dashboard checks integrity, not successful use within an AI agent.
+Hashes establish content identity, not safety or authenticity. Review registry commits, package metadata, skill contents and locks; no cryptographic package signatures or hosted registry API are provided. Package metadata and the local registry layout are AgentForge conventions, not official Claude Code or Codex formats. The dashboard checks integrity, not successful use within an AI agent.
