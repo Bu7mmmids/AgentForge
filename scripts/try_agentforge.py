@@ -3,10 +3,11 @@
 Run this script with the Python interpreter that has AgentForge installed.
 The example creates no files in the current project and executes no skills.
 """
-from pathlib import Path
+
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 
 def run(args, cwd, expected=0):

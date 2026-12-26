@@ -1,11 +1,12 @@
 """Read-only adapter for the AgentForge composite action."""
+
 import os
 import sys
 from pathlib import Path
 
 # Load the package shipped alongside this action, not the consumer's code.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agentforge.cli import main, SkillError, linked
+from agentforge.cli import SkillError, linked, main
 
 
 def within_checkout(workspace, relative):
@@ -17,7 +18,9 @@ def within_checkout(workspace, relative):
     for part in requested.parts:
         current = current / part
         if linked(current):
-            raise SkillError(f"Action paths must not use symbolic links or reparse points: {current}")
+            raise SkillError(
+                f"Action paths must not use symbolic links or reparse points: {current}"
+            )
     if not current.exists() or not current.resolve().is_relative_to(workspace):
         raise SkillError(f"Invalid or missing checkout path: {relative}")
     return current

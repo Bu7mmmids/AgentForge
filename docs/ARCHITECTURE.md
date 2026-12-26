@@ -1,0 +1,46 @@
+# Architecture and development checks
+
+AgentForge uses a dependency-free portable runtime with an optional YAML profile.
+The CLI and Tk desktop delegate to the same local operations.
+
+| Module | Responsibility |
+| --- | --- |
+| `cli`, `packages` | Argument parsing, command dispatch and compatibility exports |
+| `filesystem` | Path validation, bounded traversal and file inventories |
+| `skills`, `locks` | Skill metadata validation and reviewed lockfiles |
+| `workspace` | Project-local installation, comparison and sync |
+| `package_index` | Exact version resolution and package-lock validation |
+| `transactions` | Read-only preflight, verified staging, journaled apply and recovery |
+| `reporting` | Package verification and offline HTML output |
+| `registry` | Explicit bundle publication and retrieval |
+| `gui`, `gui_view` | Headless review session and optional Tk presentation |
+| `types`, `errors` | Shared record contracts and domain errors |
+
+The transaction layer verifies sources and destinations before writing, stages
+the reviewed bytes and records moves so a failed operation can be reversed.
+Existing changed or unmanaged skills are refused. The system does not run skill
+contents. A hash attests to integrity, not trust; concurrent writers are not
+supported. See [SECURITY.md](../SECURITY.md).
+
+CLI commands and lock formats remain compatible with version 0.5.0.
+Existing public imports from `agentforge.cli` and `agentforge.packages` remain
+available; new internal code should use the owning module directly.
+
+## Reproduce development checks
+
+In a clean virtual environment from the repository root:
+
+```sh
+python -m pip install -e ".[dev,yaml]"
+python -m ruff check agentforge action scripts tests
+python -m ruff format --check agentforge action scripts tests
+python -m mypy agentforge
+python -m unittest discover -s tests -v
+```
+
+The application requires explicit function annotations. Dynamic JSON and YAML
+are still validated at runtime. Mypy is scoped to the application; it is not
+configured for full strict mode. These checks supplement, rather than replace,
+behavioral tests and security review. CI also tests the portable and YAML
+profiles on Linux, Windows and macOS, builds and installs a wheel, and renders
+the Tk interface on Linux under a virtual display.

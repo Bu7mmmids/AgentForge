@@ -6,10 +6,10 @@ AgentForge helps maintainers inspect what a skill contains, preview changes, cop
 
 ## Install
 
-Python 3.10+; no runtime dependencies or API keys for the portable profile. Download the current wheel and SHA256SUMS.txt from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). Compare its SHA-256 against the release checksum before installing. For the 0.5.0 wheel, in an active virtual environment:
+Python 3.10+; no runtime dependencies or API keys for the portable profile. Download the current wheel and SHA256SUMS.txt from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). Compare its SHA-256 against the release checksum before installing. For the 0.6.0 wheel, in an active virtual environment:
 
 ```sh
-python -m pip install --no-deps ./agentforge_local-0.5.0-py3-none-any.whl
+python -m pip install --no-deps ./agentforge_local-0.6.0-py3-none-any.whl
 agentforge --version
 ```
 
