@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.4.0 (candidate)
+## 0.5.0
+
+- Add explicit, SHA-256-pinned GitHub registry bundle publishing, inspection and download with no implicit installation.
+- Add an interactive Tk desktop manager with reviewed preview/apply, lock creation and verification.
+- Expand the example registry to eight original skills and add a reproducible demo and security model.
+- Test corrupt bundles, traversal paths, dependency cycles, network restrictions and GUI plan changes.
+
+## 0.4.0
 
 - Add a versioned offline registry, exact dependency resolution, explicit lock-to-lock upgrades and removals with retained backups, verification, and a read-only HTML dashboard.
 - Discover validated skills in a local catalog with search; list installed project-local skill entries without reading their contents.

@@ -1,19 +1,29 @@
 # AgentForge
 
-A local-first toolkit for reviewing and distributing portable agent skills across Codex and Claude Code.
+A local-first package manager for reviewing, sharing and reconciling portable agent skills across Codex and Claude Code.
 
 AgentForge helps maintainers inspect what a skill contains, preview changes, copy an approved skill into both project layouts, and detect drift without executing skill scripts or overwriting existing content.
 
 ## Install
 
-Python 3.10+; no runtime dependencies or API keys for the portable profile. Choose a reviewed wheel from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). For example, install the verified v0.3.0 wheel in an active virtual environment:
+Python 3.10+; no runtime dependencies or API keys for the portable profile. Download the current wheel and SHA256SUMS.txt from the [release page](https://github.com/Bu7mmmids/AgentForge/releases/latest). Compare its SHA-256 against the release checksum before installing. For the 0.5.0 wheel, in an active virtual environment:
 
 ```sh
-python -m pip install --no-deps "https://github.com/Bu7mmmids/AgentForge/releases/download/v0.3.0/agentforge_local-0.3.0-py3-none-any.whl#sha256=90e76c3a2ac5b47d9d1068c7b813c207831a07190397d51970e2e8f386ff18f1"
+python -m pip install --no-deps ./agentforge_local-0.5.0-py3-none-any.whl
 agentforge --version
 ```
 
-This pins the example version and wheel checksum; it does not silently install future releases. To try features from the current development checkout, run `python -m pip install -e .`.
+From a matching source checkout, use `python -m pip install -e .`. See [the cross-platform trial](docs/TRIAL.md) for precise checksum and setup steps.
+
+## Choose your workflow
+
+| Workflow | Start here |
+| --- | --- |
+| Browse eight example skills and obtain a pinned registry bundle | [Registry catalog](registry/README.md) |
+| Resolve and apply reviewed packages | [Package guide](docs/PACKAGES.md) |
+| Use a graphical desktop to preview and apply changes | [Desktop guide](docs/DESKTOP.md) |
+| See actual sample output and a workflow diagram | [Demo](docs/DEMO.md) |
+| Verify project skills automatically in CI | [CI guide](docs/CI.md) |
 
 ## Quick start
 
@@ -50,7 +60,7 @@ Restart or open a new agent session in the project after installation.
 
 ## Discover and manage local skills (v0.4.0)
 
-Use this feature in the matching development checkout or the v0.4.0 release once published:
+Use these commands in v0.4.0 or newer:
 
 ```sh
 agentforge catalog --source skills
@@ -62,7 +72,7 @@ The catalog scans immediate source directories, validating each skill with the s
 
 The list command reports immediate installed entries and whether a regular manifest is present without reading skill contents. It does not attest to validity, integrity, or agent enablement; run `verify-lock` for integrity. Both lists are read-only and assume no concurrent filesystem changes.
 
-For a versioned local package registry, exact dependency resolution, reviewed updates/removals and a read-only HTML status dashboard, see the [package manager guide](docs/PACKAGES.md). External registry publishing, automatic downloads, version ranges, signatures and a graphical write interface are not implemented.
+For a versioned local package registry, exact dependency resolution, reviewed updates/removals and a read-only HTML status dashboard, see the [package manager guide](docs/PACKAGES.md). Version ranges, cryptographic package signatures and a full registry hosting service are not implemented. v0.5 adds an explicit pinned GitHub registry bundle and a local graphical interface.
 
 ## Reproducible skill inventories
 
@@ -114,13 +124,11 @@ Use the same flag with `install`, `diff` and `lock`. This profile accepts the st
 
 ## Example skills
 
-- release-check
-- issue-triage
-- decision-record
+See the [eight original examples](registry/README.md), including release check, incident handoff, dependency review and documentation review.
 
 ## Trust and limitations
 
-No network access is performed by the CLI. It never executes bundled scripts. Skills can still supply risky instructions or code to an agent: inspect them before installing and only use trusted sources. Do not run on files being concurrently modified by another process. Single-skill installation is per target, not an all-or-nothing multi-target transaction. Batch restoration attempts rollback on normal apply errors; interruption or cleanup failure may leave partial state. See [SECURITY.md](SECURITY.md).
+Only the explicit `registry fetch` command performs network access, to a pinned GitHub raw URL. Other commands remain offline. The CLI never executes bundled scripts. Skills can still supply risky instructions or code to an agent: inspect them before installing and only use trusted sources. Do not run on files being concurrently modified by another process. Single-skill installation is per target, not an all-or-nothing multi-target transaction. Batch restoration attempts rollback on normal apply errors; interruption or cleanup failure may leave partial state. See [SECURITY.md](SECURITY.md).
 
 ## Development
 
@@ -145,4 +153,4 @@ The CI matrix tests Python 3.10 and 3.12 on Linux, Windows and macOS. See [workf
 
 ## Status and license
 
-See [releases](https://github.com/Bu7mmmids/AgentForge/releases) for published versions and checksums. This project is in early development. Licensed under the [MIT License](LICENSE). Maintainer: Bu7mmmids. See [docs/RELEASE.md](docs/RELEASE.md). No affiliation with or endorsement by Anthropic or OpenAI.
+See [releases](https://github.com/Bu7mmmids/AgentForge/releases) for published versions and checksums. This project is in early development; independent security review and sustained community adoption are not yet established. Licensed under the [MIT License](LICENSE). Maintainer: Bu7mmmids. See [docs/RELEASE.md](docs/RELEASE.md). No affiliation with or endorsement by Anthropic or OpenAI.

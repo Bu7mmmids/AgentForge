@@ -475,8 +475,17 @@ def main(argv=None):
     sync_cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
     from .packages import add_package_parser
     add_package_parser(sub)
+    from .registry import add_registry_parser
+    add_registry_parser(sub)
+    sub.add_parser("gui", help="Open the local interactive package manager (Tk required)")
     args = p.parse_args(argv)
     try:
+        if args.command == "gui":
+            from .gui import launch
+            return launch()
+        if args.command == "registry":
+            from .registry import registry_command
+            return registry_command(args)
         if args.command == "list":
             targets = list(TARGETS) if args.target == "both" else [args.target]
             print(json.dumps(list_installed(args.project, targets), indent=2))
