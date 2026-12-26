@@ -1,16 +1,16 @@
 # Try AgentForge in a disposable project
 
-This exercise uses the current release wheel and an example skill. It tests the CLI behavior without invoking an AI agent or changing an existing project.
+This exercise uses the v0.8.0 release wheel and an example skill. If that release has not been published yet, use a matching source checkout and run the development checks instead. It tests the CLI behavior without invoking an AI agent or changing an existing project.
 
 1. Download or clone this repository. Open its root in a terminal.
-2. Download the v0.7.0 wheel and checksum from the [release](https://github.com/Bu7mmmids/AgentForge/releases/latest). Verify the expected SHA-256 from that release with `python -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('agentforge_local-0.7.0-py3-none-any.whl').read_bytes()).hexdigest())"`.
+2. Download the v0.8.0 wheel and checksum from the [release](https://github.com/Bu7mmmids/AgentForge/releases/tag/v0.8.0). Verify the expected SHA-256 from that release with `python -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('agentforge_local-0.8.0-py3-none-any.whl').read_bytes()).hexdigest())"`.
    Create a Python 3.10+ virtual environment in the checkout and use its Python without requiring shell activation.
 
    Linux/macOS:
 
    ```sh
    python3 -m venv .venv
-   .venv/bin/python -m pip install --no-deps ./agentforge_local-0.7.0-py3-none-any.whl
+   .venv/bin/python -m pip install --no-deps ./agentforge_local-0.8.0-py3-none-any.whl
    .venv/bin/python scripts/try_agentforge.py
    ```
 
@@ -18,7 +18,7 @@ This exercise uses the current release wheel and an example skill. It tests the 
 
    ```powershell
    py -3 -m venv .venv
-   .venv\Scripts\python.exe -m pip install --no-deps ./agentforge_local-0.7.0-py3-none-any.whl
+   .venv\Scripts\python.exe -m pip install --no-deps ./agentforge_local-0.8.0-py3-none-any.whl
    .venv\Scripts\python.exe scripts/try_agentforge.py
    ```
 
