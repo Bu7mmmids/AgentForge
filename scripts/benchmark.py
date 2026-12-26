@@ -3,6 +3,7 @@
 import argparse
 import json
 import platform
+import statistics
 import tempfile
 import time
 import tracemalloc
@@ -14,7 +15,7 @@ from agentforge.locks import build_lock
 from agentforge.workspace import TARGETS, sync_lock, verify_lock
 
 
-def benchmark(file_count: int, bytes_per_file: int) -> dict:
+def benchmark(file_count: int, bytes_per_file: int, *, trace_memory: bool = True) -> dict:
     if not 1 <= file_count <= 1000 or not 1 <= bytes_per_file <= 1024 * 1024:
         raise ValueError("Use 1–1000 files and 1–1048576 bytes per file")
     if file_count * bytes_per_file > MAX_BYTES - 1024:
@@ -34,7 +35,8 @@ def benchmark(file_count: int, bytes_per_file: int) -> dict:
         project.mkdir()
         targets = list(TARGETS)
         timings = {}
-        tracemalloc.start()
+        if trace_memory:
+            tracemalloc.start()
         try:
             start = time.perf_counter()
             hashes = inventory(skill)
@@ -59,9 +61,10 @@ def benchmark(file_count: int, bytes_per_file: int) -> dict:
                 for entries in result.values()
             ):
                 raise RuntimeError("Verification did not match both installed copies")
-            _, peak = tracemalloc.get_traced_memory()
+            peak = tracemalloc.get_traced_memory()[1] if trace_memory else None
         finally:
-            tracemalloc.stop()
+            if trace_memory:
+                tracemalloc.stop()
     return {
         "agentforge": __version__,
         "python": platform.python_version(),
@@ -74,9 +77,29 @@ def benchmark(file_count: int, bytes_per_file: int) -> dict:
     }
 
 
+def benchmark_repeated(file_count: int, bytes_per_file: int, repeat: int) -> dict:
+    """Measure latency without tracing; measure memory in a separate verified run."""
+    if not 1 <= repeat <= 20:
+        raise ValueError("Use 1–20 repetitions")
+    samples = []
+    for _ in range(repeat):
+        sample = benchmark(file_count, bytes_per_file, trace_memory=False)
+        samples.append(sample["seconds"])
+    report = benchmark(file_count, bytes_per_file)
+    medians = {}
+    for key in samples[0]:
+        medians[key] = round(statistics.median(sample[key] for sample in samples), 4)
+    report["seconds"] = medians
+    report["timing_samples"] = samples
+    report["timing_repetitions"] = repeat
+    report["timing_memory_traced"] = False
+    return report
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--files", type=int, default=128)
     parser.add_argument("--bytes-per-file", type=int, default=32768)
+    parser.add_argument("--repeat", type=int, default=1, help="Untraced timing runs (1–20)")
     args = parser.parse_args()
-    print(json.dumps(benchmark(args.files, args.bytes_per_file), indent=2))
+    print(json.dumps(benchmark_repeated(args.files, args.bytes_per_file, args.repeat), indent=2))

@@ -70,6 +70,24 @@ def read_bounded(path: Path, limit: int, error: str) -> bytes:
     return raw
 
 
+def hash_bounded(path: Path, limit: int, error: str) -> tuple[str, int]:
+    """Hash actual bytes in bounded chunks without allocating the remaining budget."""
+    if linked(path) or not path.is_file():
+        raise SkillError(f"Expected a regular nonlinked file: {path}")
+    digest = hashlib.sha256()
+    total = 0
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(min(64 * 1024, limit - total + 1))
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > limit:
+                raise SkillError(error)
+            digest.update(chunk)
+    return digest.hexdigest(), total
+
+
 def inventory(root: Path) -> FileHashes:
     if linked(root) or not root.is_dir():
         raise SkillError(f"Not a regular skill directory: {root}")
@@ -77,19 +95,19 @@ def inventory(root: Path) -> FileHashes:
     seen: dict[str, str] = {}
     total = count = 0
     # Check each directory before descent, including Windows junctions.
-    stack = [root]
+    stack = [(root, "")]
     while stack:
-        directory = stack.pop()
+        directory, prefix = stack.pop()
         for item in directory.iterdir():
             count += 1
             if count > MAX_ENTRIES:
                 raise SkillError("Skill exceeds the 10,000-entry inspection limit")
             if linked(item):
                 raise SkillError(f"Symbolic links and reparse points are not supported: {item}")
-            rel = item.relative_to(root).as_posix()
+            rel = prefix + item.name
             register_path(validate_relative_path(rel), seen)
             if item.is_dir():
-                stack.append(item)
+                stack.append((item, rel + "/"))
                 continue
             if not item.is_file():
                 raise SkillError(f"Not a regular file: {item}")
@@ -97,9 +115,9 @@ def inventory(root: Path) -> FileHashes:
             error = "Skill exceeds the 10 MiB inspection limit"
             if item.stat().st_size > remaining:
                 raise SkillError(error)
-            raw = read_bounded(item, remaining, error)
-            total += len(raw)
-            result[rel] = hashlib.sha256(raw).hexdigest()
+            digest, size = hash_bounded(item, remaining, error)
+            total += size
+            result[rel] = digest
     return dict(sorted(result.items()))
 
 
