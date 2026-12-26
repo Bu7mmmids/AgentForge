@@ -1,9 +1,19 @@
-import os
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
-from agentforge.cli import SkillError, compare, destination, install, manifest, build_lock, load_lock, verify_lock
+
+from agentforge.cli import (
+    SkillError,
+    build_lock,
+    compare,
+    destination,
+    install,
+    load_lock,
+    manifest,
+    verify_lock,
+)
 
 
 class AgentForgeTests(unittest.TestCase):
@@ -32,12 +42,16 @@ class AgentForgeTests(unittest.TestCase):
             manifest(self.skill)
 
     def test_unsupported_fields(self):
-        (self.skill / "SKILL.md").write_text(self.text.replace("description:", "extra: x\ndescription:"))
+        (self.skill / "SKILL.md").write_text(
+            self.text.replace("description:", "extra: x\ndescription:")
+        )
         with self.assertRaises(SkillError):
             manifest(self.skill)
 
     def test_duplicate_field(self):
-        (self.skill / "SKILL.md").write_text(self.text.replace("description:", "name: other\ndescription:"))
+        (self.skill / "SKILL.md").write_text(
+            self.text.replace("description:", "name: other\ndescription:")
+        )
         with self.assertRaises(SkillError):
             manifest(self.skill)
 
@@ -57,7 +71,12 @@ class AgentForgeTests(unittest.TestCase):
         for target in ("codex", "claude"):
             dest = destination(self.project, target, self.skill.name)
             self.assertEqual(compare(manifest(self.skill)["files"], dest)["status"], "identical")
-        self.assertTrue(all(r["status"] == "unchanged" for r in install(self.skill, self.project, ["codex", "claude"], True)))
+        self.assertTrue(
+            all(
+                r["status"] == "unchanged"
+                for r in install(self.skill, self.project, ["codex", "claude"], True)
+            )
+        )
 
     def test_existing_conflict(self):
         install(self.skill, self.project, ["claude"], True)
@@ -98,7 +117,9 @@ class AgentForgeTests(unittest.TestCase):
     def test_copies_bundled_file_without_execution(self):
         (self.skill / "script.py").write_text("raise RuntimeError('never execute me')")
         install(self.skill, self.project, ["codex"], True)
-        self.assertTrue((destination(self.project, "codex", self.skill.name) / "script.py").is_file())
+        self.assertTrue(
+            (destination(self.project, "codex", self.skill.name) / "script.py").is_file()
+        )
 
     def test_bundled_examples(self):
         root = Path(__file__).resolve().parents[1] / "skills"
@@ -111,9 +132,15 @@ class AgentForgeTests(unittest.TestCase):
         lock = self.base / "skills.lock.json"
         lock.write_text(json.dumps(build_lock([self.skill]), sort_keys=True), encoding="utf-8")
         data = load_lock(lock)
-        self.assertEqual(verify_lock(data, self.project, ["codex"])["codex"][self.skill.name]["status"], "identical")
+        self.assertEqual(
+            verify_lock(data, self.project, ["codex"])["codex"][self.skill.name]["status"],
+            "identical",
+        )
         (destination(self.project, "claude", self.skill.name) / "SKILL.md").write_text("changed")
-        self.assertEqual(verify_lock(data, self.project, ["claude"])["claude"][self.skill.name]["status"], "drift")
+        self.assertEqual(
+            verify_lock(data, self.project, ["claude"])["claude"][self.skill.name]["status"],
+            "drift",
+        )
 
     def test_lock_duplicate_skill(self):
         with self.assertRaises(SkillError):
@@ -123,7 +150,11 @@ class AgentForgeTests(unittest.TestCase):
         lock = self.base / "skills.lock.json"
         for name, path in [("../outside", "SKILL.md"), ("example-skill", "../escape")]:
             with self.subTest(name=name, path=path):
-                lock.write_text(json.dumps({"schema": 1, "skills": {name: {"SKILL.md": "a"*64, path: "a"*64}}}))
+                lock.write_text(
+                    json.dumps(
+                        {"schema": 1, "skills": {name: {"SKILL.md": "a" * 64, path: "a" * 64}}}
+                    )
+                )
                 with self.assertRaises(SkillError):
                     load_lock(lock)
 
@@ -135,8 +166,10 @@ class AgentForgeTests(unittest.TestCase):
 
     def test_lock_reports_missing_skill(self):
         data = build_lock([self.skill])
-        self.assertEqual(verify_lock(data, self.project, ["codex"])["codex"][self.skill.name]["status"], "missing")
-
+        self.assertEqual(
+            verify_lock(data, self.project, ["codex"])["codex"][self.skill.name]["status"],
+            "missing",
+        )
 
     def test_strict_detects_only_unlisted_selected_target(self):
         install(self.skill, self.project, ["codex", "claude"], True)
@@ -167,9 +200,26 @@ class AgentForgeTests(unittest.TestCase):
 
     def test_nonportable_names_rejected_by_lock_parser(self):
         lock = self.base / "skills.lock.json"
-        for name in ("CON.txt", "folder/NUL", "COM¹.log", "bad?.txt", "name.", "name ", "a\\b", "a:b", "a/../b"):
+        for name in (
+            "CON.txt",
+            "folder/NUL",
+            "COM¹.log",
+            "bad?.txt",
+            "name.",
+            "name ",
+            "a\\b",
+            "a:b",
+            "a/../b",
+        ):
             with self.subTest(name=name):
-                lock.write_text(json.dumps({"schema": 1, "skills": {self.skill.name: {"SKILL.md": "a"*64, name: "b"*64}}}))
+                lock.write_text(
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "skills": {self.skill.name: {"SKILL.md": "a" * 64, name: "b" * 64}},
+                        }
+                    )
+                )
                 with self.assertRaises(SkillError):
                     load_lock(lock)
 
@@ -177,13 +227,39 @@ class AgentForgeTests(unittest.TestCase):
         lock = self.base / "skills.lock.json"
         for left, right in (("Docs/a.txt", "docs/b.txt"), ("caf\u00e9/a.txt", "cafe\u0301/b.txt")):
             with self.subTest(left=left, right=right):
-                lock.write_text(json.dumps({"schema": 1, "skills": {self.skill.name: {"SKILL.md": "a"*64, left: "b"*64, right: "c"*64}}}))
+                lock.write_text(
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "skills": {
+                                self.skill.name: {
+                                    "SKILL.md": "a" * 64,
+                                    left: "b" * 64,
+                                    right: "c" * 64,
+                                }
+                            },
+                        }
+                    )
+                )
                 with self.assertRaises(SkillError):
                     load_lock(lock)
 
     def test_lock_rejects_file_as_parent(self):
         lock = self.base / "skills.lock.json"
-        lock.write_text(json.dumps({"schema": 1, "skills": {self.skill.name: {"SKILL.md": "a"*64, "docs": "b"*64, "docs/file.txt": "c"*64}}}))
+        lock.write_text(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "skills": {
+                        self.skill.name: {
+                            "SKILL.md": "a" * 64,
+                            "docs": "b" * 64,
+                            "docs/file.txt": "c" * 64,
+                        }
+                    },
+                }
+            )
+        )
         with self.assertRaises(SkillError):
             load_lock(lock)
 
@@ -197,26 +273,32 @@ class AgentForgeTests(unittest.TestCase):
 
     def test_inventory_entry_count_bound(self):
         from unittest.mock import patch
+
         (self.skill / "extra").mkdir()
-        with patch("agentforge.cli.MAX_ENTRIES", 1):
+        with patch("agentforge.filesystem.MAX_ENTRIES", 1):
             with self.assertRaises(SkillError):
                 build_lock([self.skill])
 
     def test_reparse_point_detection(self):
-        from unittest.mock import patch
         from types import SimpleNamespace
+        from unittest.mock import patch
+
         from agentforge.cli import linked
-        with patch.object(Path, "lstat", return_value=SimpleNamespace(st_mode=0o040755, st_file_attributes=0x400)):
+
+        with patch.object(
+            Path, "lstat", return_value=SimpleNamespace(st_mode=0o040755, st_file_attributes=0x400)
+        ):
             self.assertTrue(linked(self.skill))
 
     def test_reserved_skill_name_rejected_in_lock(self):
         lock = self.base / "skills.lock.json"
-        lock.write_text(json.dumps({"schema": 1, "skills": {"con": {"SKILL.md": "a"*64}}}))
+        lock.write_text(json.dumps({"schema": 1, "skills": {"con": {"SKILL.md": "a" * 64}}}))
         with self.assertRaises(SkillError):
             load_lock(lock)
 
     def test_lock_path_depth_length_and_surrogate_limits(self):
         from agentforge.cli import validate_relative_path
+
         for rel in ("a/" * 65 + "file", "a" * 256, "\ud800", "😀" * 128):
             with self.subTest(relative=repr(rel)):
                 with self.assertRaises(SkillError):
@@ -237,7 +319,8 @@ class AgentForgeTests(unittest.TestCase):
 
     def test_build_lock_rejects_overlimit_serialization(self):
         from unittest.mock import patch
+
         # Source is smaller than the canonical, formatted lock document.
-        with patch("agentforge.cli.MAX_BYTES", 100):
+        with patch("agentforge.locks.MAX_BYTES", 100):
             with self.assertRaisesRegex(SkillError, "Generated lockfile"):
                 build_lock([self.skill])

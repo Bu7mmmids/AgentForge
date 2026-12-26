@@ -1,9 +1,11 @@
 """Realistic YAML frontmatter and refusal cases for the optional parser."""
+
 import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
-from agentforge.cli import SkillError, manifest, install, build_lock
+
+from agentforge.cli import SkillError, build_lock, install, manifest
 
 
 @unittest.skipUnless(importlib.util.find_spec("yaml"), "Optional PyYAML extra not installed")
@@ -18,11 +20,15 @@ class StandardProfileTests(unittest.TestCase):
 
     def write(self, front):
         p = self.root / "SKILL.md"
-        p.write_text("---\n" + front + "\n---\n# Instructions\nReview the provided files.\n", encoding="utf-8")
+        p.write_text(
+            "---\n" + front + "\n---\n# Instructions\nReview the provided files.\n",
+            encoding="utf-8",
+        )
         return p
 
     def test_standard_fields_and_multiline_description(self):
-        p = self.write("""name: example-skill
+        p = self.write(
+            """name: example-skill
 description: >
   Review project documentation.
   Use when a maintainer requests a release review.
@@ -32,15 +38,20 @@ metadata:
   author: example
   version: "1.0"
 allowed-tools: Read
-""".rstrip())
+""".rstrip()
+        )
         before = p.read_bytes()
         info = manifest(self.root, "standard")
         self.assertIn("release review", info["description"])
         self.assertEqual(info["metadata"]["version"], "1.0")
         self.assertEqual(info["allowed-tools"], "Read")
         install(self.root, self.project, ["codex", "claude"], True, "standard")
-        self.assertEqual((self.project/".agents/skills/example-skill/SKILL.md").read_bytes(), before)
-        self.assertEqual(build_lock([self.root], "standard")["skills"]["example-skill"], info["files"])
+        self.assertEqual(
+            (self.project / ".agents/skills/example-skill/SKILL.md").read_bytes(), before
+        )
+        self.assertEqual(
+            build_lock([self.root], "standard")["skills"]["example-skill"], info["files"]
+        )
         self.assertEqual(p.read_bytes(), before)
         with self.assertRaises(SkillError):
             manifest(self.root)
@@ -52,7 +63,13 @@ allowed-tools: Read
                 manifest(self.root, "standard")
 
     def test_unknown_extensions_and_nonstrings(self):
-        for extra in ["unknown-key: x", "metadata:\n  version: 1", "metadata:\n  1: x", "compatibility: 42", "allowed-tools: [Read]"]:
+        for extra in [
+            "unknown-key: x",
+            "metadata:\n  version: 1",
+            "metadata:\n  1: x",
+            "compatibility: 42",
+            "allowed-tools: [Read]",
+        ]:
             self.write("name: example-skill\ndescription: Test\n" + extra)
             with self.subTest(extra=extra), self.assertRaises(SkillError):
                 manifest(self.root, "standard")
@@ -64,7 +81,11 @@ allowed-tools: Read
                 manifest(self.root, "standard")
 
     def test_standard_limits(self):
-        for extra in ["compatibility: " + "x"*501, "metadata: " + "["*10 + "x" + "]"*10, "license: " + "x"*65536]:
+        for extra in [
+            "compatibility: " + "x" * 501,
+            "metadata: " + "[" * 10 + "x" + "]" * 10,
+            "license: " + "x" * 65536,
+        ]:
             self.write("name: example-skill\ndescription: Test\n" + extra)
             with self.subTest(extra=extra[:20]), self.assertRaises(SkillError):
                 manifest(self.root, "standard")

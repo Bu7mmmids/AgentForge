@@ -1,4 +1,3 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,7 +26,9 @@ class GUISessionTests(unittest.TestCase):
         self.assertFalse(preview["applied"])
         self.assertFalse(any(self.project.iterdir()))
         self.assertTrue(self.session.apply(self.selection)["applied"])
-        self.assertTrue(all(x["status"] == "identical" for x in self.session.verify(self.selection)))
+        self.assertTrue(
+            all(x["status"] == "identical" for x in self.session.verify(self.selection))
+        )
 
     def test_changed_lock_rejected(self):
         self.session.preview(self.selection)
@@ -51,7 +52,7 @@ class GUISessionTests(unittest.TestCase):
 
     def test_target_change_requires_new_preview(self):
         self.session.preview(self.selection)
-        changed = Selection(self.registry,self.project,self.lock,None,"claude")
+        changed = Selection(self.registry, self.project, self.lock, None, "claude")
         with self.assertRaises(SkillError):
             self.session.apply(changed)
         self.assertFalse(any(self.project.iterdir()))

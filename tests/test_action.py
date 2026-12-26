@@ -1,14 +1,18 @@
 """Tests for the read-only GitHub Actions adapter."""
+
+import contextlib
+import importlib.util
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
-import importlib.util
-import contextlib
-import io
+
 from agentforge.cli import build_lock, install
 
-SPEC = importlib.util.spec_from_file_location("agentforge_action", Path(__file__).resolve().parents[1] / "action" / "verify.py")
+SPEC = importlib.util.spec_from_file_location(
+    "agentforge_action", Path(__file__).resolve().parents[1] / "action" / "verify.py"
+)
 ACTION = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ACTION)
 
@@ -20,12 +24,18 @@ class ActionAdapterTests(unittest.TestCase):
         self.workspace = Path(self.tmp.name)
         self.skill = self.workspace / "test-skill"
         self.skill.mkdir()
-        (self.skill / "SKILL.md").write_text("---\nname: test-skill\ndescription: Test skill\n---\nReview files.\n", encoding="utf-8")
+        (self.skill / "SKILL.md").write_text(
+            "---\nname: test-skill\ndescription: Test skill\n---\nReview files.\n", encoding="utf-8"
+        )
         self.project = self.workspace / "project"
         self.project.mkdir()
         self.lock = self.workspace / "test.lock.json"
         self.lock.write_text(json.dumps(build_lock([self.skill])), encoding="utf-8")
-        self.env = {"GITHUB_WORKSPACE": str(self.workspace), "AGENTFORGE_LOCKFILE": self.lock.name, "AGENTFORGE_PROJECT": "project"}
+        self.env = {
+            "GITHUB_WORKSPACE": str(self.workspace),
+            "AGENTFORGE_LOCKFILE": self.lock.name,
+            "AGENTFORGE_PROJECT": "project",
+        }
         install(self.skill, self.project, ["codex", "claude"], True)
 
     def result(self, **overrides):
@@ -53,7 +63,6 @@ class ActionAdapterTests(unittest.TestCase):
         except OSError:
             self.skipTest("Symbolic links unavailable")
         self.assertEqual(self.result(AGENTFORGE_LOCKFILE=link.name), 2)
-
 
     def test_strict_unlisted_skill(self):
         extra = self.project / ".agents/skills/unlisted"

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Separate CLI parsing, filesystem checks, skill validation, lockfiles and workspace operations.
+- Isolate registry resolution, transaction planning and recovery, and reporting.
+- Separate the Tk view from its headless review session while preserving the CLI interface.
+- Add typed records, pinned development tooling, formatting, linting and application type checks to CI.
+- Preserve the dependency-free portable runtime and existing package and lock formats.
+
 ## 0.5.0
 
 - Add explicit, SHA-256-pinned GitHub registry bundle publishing, inspection and download with no implicit installation.

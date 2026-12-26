@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentforge-local"
-version = "0.5.0"
+version = "0.6.0"
 description = "Local-first inspection and distribution of portable agent skills"
 requires-python = ">=3.10"
 readme = "README.md"
@@ -20,9 +20,24 @@ Releases = "https://github.com/Bu7mmmids/AgentForge/releases"
 
 [project.optional-dependencies]
 yaml = ["PyYAML>=6.0.2,<7"]
+dev = ["ruff==0.11.13", "mypy==1.15.0", "types-PyYAML==6.0.12.20250516"]
 
 [project.scripts]
 agentforge = "agentforge.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["agentforge*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.10"
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+no_implicit_optional = true

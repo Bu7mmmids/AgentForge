@@ -33,7 +33,7 @@ jobs:
         run: |
           mkdir -p build
           python -m trace --count --missing --summary --coverdir build/coverage --module unittest discover -s tests -q > build/coverage-summary.txt
-          grep -E 'agentforge.cli|agentforge.packages|agentforge.registry|agentforge.gui|action.verify|^lines' build/coverage-summary.txt
+          grep -E 'agentforge\.|action.verify|^lines' build/coverage-summary.txt
       - name: Prepare a consumer project
         shell: bash
         run: |
@@ -58,3 +58,18 @@ jobs:
         run: python -m pip wheel --no-deps . -w dist
       - name: Verify clean installation
         run: python scripts/check_wheel.py dist/agentforge_local-*.whl
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install development checks
+        run: python -m pip install ".[dev,yaml]"
+      - name: Lint
+        run: python -m ruff check agentforge action scripts tests
+      - name: Check formatting
+        run: python -m ruff format --check agentforge action scripts tests
+      - name: Type check application
+        run: python -m mypy agentforge

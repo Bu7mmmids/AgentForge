@@ -1,14 +1,23 @@
 """Restore an approved batch without replacing or executing skills."""
+
 import contextlib
 import io
 import json
-from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from agentforge.cli import SkillError, build_lock, destination, install, main, sync_lock, verify_lock
+from agentforge.cli import (
+    SkillError,
+    build_lock,
+    destination,
+    install,
+    main,
+    sync_lock,
+    verify_lock,
+)
 
 
 class SyncTests(unittest.TestCase):
@@ -25,7 +34,9 @@ class SyncTests(unittest.TestCase):
             skill = self.sources / name
             skill.mkdir()
             (skill / "SKILL.md").write_text(
-                f"---\nname: {name}\ndescription: Approved skill\n---\nReview results.\n", encoding="utf-8")
+                f"---\nname: {name}\ndescription: Approved skill\n---\nReview results.\n",
+                encoding="utf-8",
+            )
             (skill / "script.py").write_text("raise RuntimeError('must never execute')")
             self.skills.append(skill)
         self.lock = build_lock(self.skills)
@@ -37,7 +48,9 @@ class SyncTests(unittest.TestCase):
         result = sync_lock(self.lock, self.sources, self.project, ["codex", "claude"], apply=True)
         self.assertEqual([x["status"] for x in result], ["installed"] * 4)
         report = verify_lock(self.lock, self.project, ["codex", "claude"], strict=True)
-        self.assertTrue(all(x["status"] == "identical" for target in report.values() for x in target.values()))
+        self.assertTrue(
+            all(x["status"] == "identical" for target in report.values() for x in target.values())
+        )
         repeat = sync_lock(self.lock, self.sources, self.project, ["codex", "claude"], apply=True)
         self.assertEqual([x["status"] for x in repeat], ["unchanged"] * 4)
 
@@ -59,12 +72,14 @@ class SyncTests(unittest.TestCase):
     def test_copy_error_rolls_back_new_skills_only(self):
         install(self.skills[0], self.project, ["codex"], True)
         real_copy = shutil.copytree
+
         def copy(source, dest, **kwargs):
             if source.name == "beta":
                 (dest / "partial").write_text("partial")
                 raise OSError("test write error")
             return real_copy(source, dest, **kwargs)
-        with patch("agentforge.cli.shutil.copytree", side_effect=copy):
+
+        with patch("agentforge.workspace.shutil.copytree", side_effect=copy):
             with self.assertRaises(OSError):
                 sync_lock(self.lock, self.sources, self.project, ["codex", "claude"], True)
         self.assertTrue(destination(self.project, "codex", "alpha").is_dir())
@@ -74,7 +89,8 @@ class SyncTests(unittest.TestCase):
     def test_post_copy_integrity_detects_changes_and_rolls_back(self):
         def corrupt(source, dest, **kwargs):
             (dest / "SKILL.md").write_text("changed")
-        with patch("agentforge.cli.shutil.copytree", side_effect=corrupt):
+
+        with patch("agentforge.workspace.shutil.copytree", side_effect=corrupt):
             with self.assertRaisesRegex(SkillError, "Copied contents differ"):
                 sync_lock(self.lock, self.sources, self.project, ["codex"], True)
         self.assertFalse(destination(self.project, "codex", "alpha").exists())
@@ -87,8 +103,21 @@ class SyncTests(unittest.TestCase):
         lockfile = self.root / "skills.lock.json"
         lockfile.write_text(json.dumps(self.lock))
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            status = main(["sync-lock", str(lockfile), "--source", str(self.sources),
-                           "--project", str(self.project), "--target", "codex", "--apply"])
+            status = main(
+                [
+                    "sync-lock",
+                    str(lockfile),
+                    "--source",
+                    str(self.sources),
+                    "--project",
+                    str(self.project),
+                    "--target",
+                    "codex",
+                    "--apply",
+                ]
+            )
         self.assertEqual(status, 0)
-        self.assertEqual([x["status"] for x in json.loads(out.getvalue())], ["installed", "installed"])
+        self.assertEqual(
+            [x["status"] for x in json.loads(out.getvalue())], ["installed", "installed"]
+        )
         self.assertFalse((self.project / ".claude").exists())
