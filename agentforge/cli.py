@@ -239,6 +239,68 @@ def install(source, project, targets, apply=False, profile="portable"):
              if status == "missing" else "unchanged"} for dest, status in plan]
 
 
+def immediate_entries(root):
+    """Enumerate a bounded directory without following linked entries."""
+    if linked(root) or not root.is_dir():
+        raise SkillError(f"Expected an existing regular directory: {root}")
+    entries = []
+    for item in root.iterdir():
+        if len(entries) >= MAX_ENTRIES:
+            raise SkillError("Directory exceeds the 10,000-entry listing limit")
+        entries.append(item)
+    return sorted(entries, key=lambda item: item.name)
+
+
+def list_installed(project, targets):
+    """List installed project-local directories without inspecting skill contents."""
+    result = {}
+    for target in targets:
+        root = destination(project, target, "").absolute()
+        result[target] = []
+        if not root.exists():
+            continue
+        for item in immediate_entries(root):
+            if linked(item):
+                status = "unsupported-link"
+            elif not item.is_dir():
+                status = "unsupported-entry"
+            else:
+                try:
+                    if len(item.name) > 64 or not NAME.fullmatch(item.name):
+                        raise SkillError("Unsupported skill name")
+                    validate_relative_path(item.name)
+                except SkillError:
+                    status = "unsupported-name"
+                else:
+                    status = ("missing-or-unsupported-manifest"
+                              if linked(item / "SKILL.md") or not (item / "SKILL.md").is_file()
+                              else "present")
+            result[target].append({"name": item.name, "path": str(item), "status": status})
+    return result
+
+
+def catalog(sources, profile="portable", query=None):
+    """Discover local source skills; validation is not approval or execution."""
+    items = immediate_entries(sources)
+    result = []
+    # Bound aggregate inspection work, not just the size of each skill.
+    if len(items) > 100:
+        raise SkillError("Source catalog exceeds the 100-entry inspection limit")
+    for item in items:
+        if linked(item) or not item.is_dir():
+            continue
+        try:
+            info = manifest(item, profile)
+        except (SkillError, OSError) as exc:
+            result.append({"name": item.name, "status": "invalid", "error": str(exc)})
+            continue
+        if query and query.casefold() not in (info["name"] + " " + info["description"]).casefold():
+            continue
+        result.append({"name": info["name"], "description": info["description"],
+                       "status": "valid", "files": len(info["files"]), "path": str(item.absolute())})
+    return result
+
+
 def build_lock(sources, profile="portable"):
     skills = {}
     for source in sources:
@@ -274,6 +336,10 @@ def load_lock(path):
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_fields)
     except (UnicodeError, ValueError, RecursionError) as exc:
         raise SkillError("Invalid UTF-8 JSON lockfile") from exc
+    return validate_lock(data)
+
+
+def validate_lock(data):
     if not isinstance(data, dict) or set(data) != {"schema", "skills"} or type(data["schema"]) is not int or data["schema"] != 1:
         raise SkillError("Unsupported lockfile schema")
     skills = data["skills"]
@@ -355,6 +421,23 @@ def sync_lock(data, sources, project, targets, apply=False):
             for name, target, source, dest, files, status in plan]
 
 
+def write_json(data, output=None):
+    serialized = json.dumps(data, indent=2, sort_keys=True) + "\n"
+    if len(serialized.replace("\n", "\r\n").encode("utf-8")) > MAX_BYTES:
+        raise SkillError("Generated JSON exceeds the 10 MiB size limit")
+    if output is None:
+        print(serialized, end="")
+        return
+    # Exclusive creation; never truncate an existing file or link.
+    handle = output.open("xb")
+    try:
+        with handle:
+            handle.write(serialized.encode("utf-8"))
+    except OSError:
+        output.unlink()
+        raise
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="agentforge", description=__doc__)
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -368,9 +451,17 @@ def main(argv=None):
             cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
         if action == "install":
             cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
+    list_cmd = sub.add_parser("list", help="List installed project-local skill directories")
+    list_cmd.add_argument("--project", type=Path, default=Path.cwd())
+    list_cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
+    catalog_cmd = sub.add_parser("catalog", help="Discover and validate local source skills")
+    catalog_cmd.add_argument("--source", type=Path, required=True)
+    catalog_cmd.add_argument("--profile", choices=["portable", "standard"], default="portable")
+    catalog_cmd.add_argument("--query", help="Filter valid items by name or description")
     lock_cmd = sub.add_parser("lock", help="Print a deterministic JSON skill lockfile")
     lock_cmd.add_argument("skills", type=Path, nargs="+")
     lock_cmd.add_argument("--profile", choices=["portable", "standard"], default="portable")
+    lock_cmd.add_argument("--output", type=Path, help="Create a UTF-8 lockfile; never replace an existing file")
     verify_cmd = sub.add_parser("verify-lock", help="Check installed skills against a lockfile")
     verify_cmd.add_argument("lockfile", type=Path)
     verify_cmd.add_argument("--project", type=Path, default=Path.cwd())
@@ -382,11 +473,24 @@ def main(argv=None):
     sync_cmd.add_argument("--project", type=Path, default=Path.cwd())
     sync_cmd.add_argument("--target", choices=[*TARGETS, "both"], default="both")
     sync_cmd.add_argument("--apply", action="store_true", help="Write files (default: preview only)")
+    from .packages import add_package_parser
+    add_package_parser(sub)
     args = p.parse_args(argv)
     try:
-        if args.command == "lock":
-            print(json.dumps(build_lock(args.skills, args.profile), indent=2, sort_keys=True))
+        if args.command == "list":
+            targets = list(TARGETS) if args.target == "both" else [args.target]
+            print(json.dumps(list_installed(args.project, targets), indent=2))
             return 0
+        if args.command == "catalog":
+            result = catalog(args.source, args.profile, args.query)
+            print(json.dumps(result, indent=2))
+            return 1 if any(item["status"] == "invalid" for item in result) else 0
+        if args.command == "lock":
+            write_json(build_lock(args.skills, args.profile), args.output)
+            return 0
+        if args.command == "package":
+            from .packages import package_command
+            return package_command(args)
         if args.command == "verify-lock":
             targets = list(TARGETS) if args.target == "both" else [args.target]
             result = verify_lock(load_lock(args.lockfile), args.project, targets, strict=args.strict)

@@ -52,6 +52,57 @@ class CommandTests(unittest.TestCase):
         (self.project / ".claude/skills/extra").mkdir()
         self.assertEqual(self.command("verify-lock", self.lock, "--project", self.project, "--strict")[0], 1)
 
+    def test_lock_output_is_utf8_lf_and_exclusive(self):
+        status, out, errors = self.command("lock", self.skill, "--output", self.lock)
+        self.assertEqual((status, out, errors), (0, "", ""))
+        original = self.lock.read_bytes()
+        self.assertTrue(original.endswith(b"\n"))
+        self.assertNotIn(b"\r", original)
+        self.assertEqual(json.loads(original.decode("utf-8")), build_lock([self.skill]))
+        self.manifest_path.write_text(self.valid + "\nA change.\n", encoding="utf-8")
+        self.assertEqual(self.command("lock", self.skill, "--output", self.lock)[0], 2)
+        self.assertEqual(self.lock.read_bytes(), original)
+
+    def test_lock_output_invalid_source_does_not_create_file(self):
+        self.manifest_path.unlink()
+        self.assertEqual(self.command("lock", self.skill, "--output", self.lock)[0], 2)
+        self.assertFalse(self.lock.exists())
+
+    def test_lock_output_rejects_link_to_existing_file(self):
+        target = self.root / "existing.json"
+        target.write_bytes(b"protected")
+        try:
+            self.lock.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation unavailable")
+        self.assertEqual(self.command("lock", self.skill, "--output", self.lock)[0], 2)
+        self.assertEqual(target.read_bytes(), b"protected")
+        self.assertTrue(self.lock.is_symlink())
+
+    def test_lock_output_removes_partial_file_after_write_error(self):
+        original_open = Path.open
+        class FailedWrite:
+            def __enter__(self):
+                return self
+            def write(self, data):
+                raise OSError("simulated disk write failure")
+            def __exit__(self, *args):
+                return False
+        def open_path(path, *args, **kwargs):
+            if path == self.lock and args == ("xb",):
+                with original_open(path, "xb") as file:
+                    file.write(b"partial")
+                return FailedWrite()
+            return original_open(path, *args, **kwargs)
+        with patch.object(Path, "open", open_path):
+            self.assertEqual(self.command("lock", self.skill, "--output", self.lock)[0], 2)
+        self.assertFalse(self.lock.exists())
+
+    def test_lock_output_requires_existing_parent(self):
+        output = self.root / "missing-parent" / "skills.lock.json"
+        self.assertEqual(self.command("lock", self.skill, "--output", output)[0], 2)
+        self.assertFalse(output.parent.exists())
+
     def test_cli_error_has_stderr_and_no_success_json(self):
         self.manifest_path.unlink()
         status, out, error = self.command("inspect", self.skill)
