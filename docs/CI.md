@@ -17,7 +17,7 @@ Commit the lockfile and installed skill trees, or, with CLI v0.3.0 or later, pro
 
 ## Workflow
 
-Create `.github/workflows/skills.yml` in a consumer repository. This example pins the verified v0.2.0 AgentForge action to its full commit SHA. Review the source before use and review/pin the other actions in a production workflow as well.
+Create `.github/workflows/skills.yml` in a consumer repository. This example pins the verified v0.3.0 AgentForge action to its full commit SHA. Review the source before use and review/pin the other actions in a production workflow as well.
 
 ```yaml
 name: Verify agent skills
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: Bu7mmmids/AgentForge@90ff2bb1709775896e8bc59161d28e147b7880a3
+      - uses: Bu7mmmids/AgentForge@cf4bb23b4a752353e170a09ccdab9973eb596edf
         with:
           lockfile: skills.lock.json
           project: .
