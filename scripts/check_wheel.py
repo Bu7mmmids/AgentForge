@@ -1,5 +1,6 @@
 """Verify a wheel in a new virtual environment, without network access."""
 import argparse
+import json
 from email.parser import BytesParser
 from pathlib import Path
 import os
@@ -53,16 +54,30 @@ def check(wheel):
         if run([str(cli), "--version"]).strip() != f"agentforge {version}":
             raise ValueError("CLI version does not match wheel metadata")
         run([str(cli), "validate", str(source)])
+        # Keep only reviewed source skills in the catalog; no unrelated temp directories.
+        sources = root / "sources"
+        sources.mkdir()
+        source.rename(sources / source.name)
+        source = sources / source.name
+        catalog = json.loads(run([str(cli), "catalog", "--source", str(sources), "--query", "sample"]))
+        if [item["name"] for item in catalog] != ["sample-skill"]:
+            raise ValueError("Catalog search did not find approved sample")
+        if json.loads(run([str(cli), "list", "--project", str(project)])) != {"codex": [], "claude": []}:
+            raise ValueError("Expected empty project skill lists")
         run([str(cli), "install", str(source), "--project", str(project), "--apply"])
+        installed_list = json.loads(run([str(cli), "list", "--project", str(project)]))
+        if any([entry["name"] for entry in items if entry["status"] == "present"] != ["sample-skill"]
+               for items in installed_list.values()):
+            raise ValueError("Installed skill was not listed for both targets")
         lock = root / "skills.lock.json"
-        lock.write_text(run([str(cli), "lock", str(source)]), encoding="utf-8")
+        run([str(cli), "lock", str(source), "--output", str(lock)])
         run([str(cli), "verify-lock", str(lock), "--project", str(project)])
         restored = root / "restored"
         restored.mkdir()
-        run([str(cli), "sync-lock", str(lock), "--source", str(root), "--project", str(restored)])
+        run([str(cli), "sync-lock", str(lock), "--source", str(sources), "--project", str(restored)])
         if any(restored.iterdir()):
             raise ValueError("Sync preview wrote to the project")
-        run([str(cli), "sync-lock", str(lock), "--source", str(root), "--project", str(restored), "--apply"])
+        run([str(cli), "sync-lock", str(lock), "--source", str(sources), "--project", str(restored), "--apply"])
         run([str(cli), "verify-lock", str(lock), "--project", str(restored), "--strict"])
         installed = project / ".claude/skills/sample-skill/SKILL.md"
         installed.write_text("Changed content", encoding="utf-8")

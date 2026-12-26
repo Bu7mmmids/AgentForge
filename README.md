@@ -48,6 +48,22 @@ Restart or open a new agent session in the project after installation.
 - **install**: preview by default; `--apply` copies only missing skills. Identical copies are left alone; conflicting ones are rejected.
 - **diff**: report missing, changed or extra files in the installed copies. Exit 0 for identical, 1 for drift/missing, 2 for errors. In the output, added means source-only; removed means installed-only.
 
+## Discover and manage local skills (v0.4.0)
+
+Use this feature in the matching development checkout or the v0.4.0 release once published:
+
+```sh
+agentforge catalog --source skills
+agentforge catalog --source skills --query release
+agentforge list --project . --target both
+```
+
+The catalog scans immediate source directories, validating each skill with the selected profile. It never follows linked entries, never runs scripts, ignores non-directory and linked entries, and reports invalid directories even when a search filter is used. It is limited to 100 immediate entries. Exit 1 means at least one source directory could not be validated; exit 2 means a command error. A valid catalog entry is not an approval. Inspect and review it before installing by path or locking it.
+
+The list command reports immediate installed entries and whether a regular manifest is present without reading skill contents. It does not attest to validity, integrity, or agent enablement; run `verify-lock` for integrity. Both lists are read-only and assume no concurrent filesystem changes.
+
+Current scope: a local-first package-management workflow (discover, inspect, lock, preview, install, restore and verify). Remote registries, dependency resolution, semantic version selection, signed provenance, upgrades and uninstallation are not implemented.
+
 ## Reproducible skill inventories
 
 Generate a deterministic SHA-256 inventory for one or more reviewed skill folders and commit the JSON alongside your project. On another machine or in CI, verify the installed copies without executing the skills.
@@ -57,13 +73,13 @@ python -m agentforge lock skills/release-check skills/issue-triage > skills.lock
 python -m agentforge verify-lock skills.lock.json --project . --target both
 ```
 
-In the development version, use `agentforge lock skills/release-check skills/issue-triage --output skills.lock.json` to create UTF-8 JSON directly, avoiding shell-specific output encoding. The file must not already exist; review and deliberately move or rename an old lock before replacing it. Write lockfiles outside the inventoried skill folders. The existing stdout mode is unchanged.
+In v0.4.0 or its matching development checkout, use `agentforge lock skills/release-check skills/issue-triage --output skills.lock.json` to create UTF-8 JSON directly, avoiding shell-specific output encoding. The file must not already exist; review and deliberately move or rename an old lock before replacing it. Write lockfiles outside the inventoried skill folders. The existing stdout mode is unchanged.
 
 Install all locked skills first using the normal preview and apply commands, or restore the reviewed set with `sync-lock` as shown below. The lockfile only records contents; it does not install, download or authorize anything. Verification exits 0 when all requested skills match, 1 for missing or changed files, and 2 for malformed lockfiles or other errors. By default, unlisted skill folders are not considered. Use `agentforge verify-lock skills.lock.json --strict` to reject every additional immediate entry in the selected project skill roots, including loose files, folders and symbolic links. This mode is useful when all project skills must be explicitly approved; user-level skill directories are outside its scope. Review the lockfile and source provenance before trusting it.
 
 ## Restore an approved skill set (v0.3.0)
 
-This new command requires v0.3.0 or the matching development checkout. A team can maintain reviewed source skill folders alongside its lockfile. Restore every locked skill in one command instead of installing each individually:
+This command requires v0.3.0 or later. A team can maintain reviewed source skill folders alongside its lockfile. Restore every locked skill in one command instead of installing each individually:
 
 ```sh
 agentforge sync-lock skills.lock.json --source skills --project .

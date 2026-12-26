@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (candidate)
 
+- Discover validated skills in a local catalog with search; list installed project-local skill entries without reading their contents.
 - Write a deterministic UTF-8 lockfile directly with `lock --output PATH`, avoiding shell-dependent encoding and rejecting existing files.
 
 ## 0.3.0
